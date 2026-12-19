@@ -28,3 +28,7 @@ This is the latest **Wayward** build with its existing gameplay and save identif
 - External Google Fonts may fall back to system fonts while offline. Weather/tides and Google Maps require connectivity.
 - Updating the hosted files requires a new `CACHE_NAME` in `service-worker.js` to replace previously cached assets; HTML navigations use network-first updates when online.
 - This is prepared for device testing, **not yet validated on a physical iPhone**. Test iOS backup downloads and photo access before relying on them.
+
+
+## iPhone audio fix
+This version unlocks the Web Audio context on the first touch and retries when iOS suspends it. Upload **all files** to the same GitHub Pages repository and allow the deployment to complete. In the installed app, check Settings → Appearance & atmosphere → Sound and Menu sounds. If the app was already open, fully close it and reopen it to receive the service worker update. Test with the iPhone volume up; also try switching off Silent Mode if sound is still inaudible.

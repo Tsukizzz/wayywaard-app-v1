@@ -866,10 +866,38 @@ function modal(){
  const np=m.querySelector('.mp');if(np)np.scrollTop=V.wipe?np.scrollHeight:sT;
 }
 let AC=null;
+// iOS Safari requires Web Audio to be unlocked from a real touch/click gesture.
+// Keep the existing synthesized sounds; unlock the shared context once and
+// retry resume on subsequent gestures if iOS has suspended it again.
+function unlockWaywardAudio(){
+ if(!CFG.snd)return;
+ try{
+  const AudioCtor=window.AudioContext||window.webkitAudioContext;
+  if(!AudioCtor)return;
+  if(!AC||AC.state==='closed')AC=new AudioCtor();
+  if(AC.state==='suspended'){
+   const pending=AC.resume();
+   if(pending&&typeof pending.catch==='function')pending.catch(()=>{});
+  }
+  if(!AC._waywardUnlocked){
+   // A silent one-frame buffer starts during the user gesture, allowing
+   // WebKit to unlock the audio graph without an audible extra click.
+   const buffer=AC.createBuffer(1,1,AC.sampleRate);
+   const source=AC.createBufferSource();
+   source.buffer=buffer;
+   source.connect(AC.destination);
+   source.start(0);
+   AC._waywardUnlocked=true;
+  }
+ }catch(e){}
+}
+document.addEventListener('pointerdown',unlockWaywardAudio,{capture:true,passive:true});
+document.addEventListener('touchstart',unlockWaywardAudio,{capture:true,passive:true});
+document.addEventListener('click',unlockWaywardAudio,{capture:true,passive:true});
 function sfxOld(k){
  if(!CFG.snd)return;
  try{
-  AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+  unlockWaywardAudio();if(!AC)return;
   const t=AC.currentTime,out=AC.createGain();out.gain.value=VOL();out.connect(AC.destination);
   const bell=(f,s,d)=>{[1,2.01].forEach((m,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=i?'sine':'triangle';o.frequency.value=f*m;g.gain.setValueAtTime(.0001,t+s);g.gain.linearRampToValueAtTime(i?.25:1,t+s+.02);g.gain.exponentialRampToValueAtTime(.0001,t+s+d);o.connect(g);g.connect(out);o.start(t+s);o.stop(t+s+d+.05)})};
   if(k==='done')[[523.25,0,.9],[659.25,.12,.9],[783.99,.24,1.4]].forEach(a=>bell(...a));
@@ -886,7 +914,7 @@ function sfxB(k){
  if(!CFG.snd)return;
  if(k==='crack'){sfxOld(k);return}
  try{
-  AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+  unlockWaywardAudio();if(!AC)return;
   if(!AC._rv){const c=AC.createConvolver(),n=Math.floor(AC.sampleRate*2.4),b=AC.createBuffer(2,n,AC.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.6)}c.buffer=b;const w=AC.createGain();w.gain.value=.6;c.connect(w);w.connect(AC.destination);AC._rv=c}
   const t=AC.currentTime,out=AC.createGain();out.gain.value=VOL();out.connect(AC.destination);const send=AC.createGain();send.gain.value=.7;out.connect(send);send.connect(AC._rv);
   const env=(g,s,a,d,v)=>{g.gain.setValueAtTime(.0001,t+s);g.gain.linearRampToValueAtTime(v,t+s+a);g.gain.exponentialRampToValueAtTime(.0001,t+s+d)};
@@ -1449,7 +1477,7 @@ document.addEventListener("click",async e=>{
   if(V.set && e.target === document.querySelector('#modal .mod[data-cset]')){V.set=false;V.wipe=false;return render()}
   if(el=g('[data-set]')){V.set=el.dataset.set==='1';V.wipe=false;return render()}
   if(el=g('[data-map]')){V.sel=el.dataset.map;V.tab='map';V.open=false;render();requestAnimationFrame(()=>{const mw=document.querySelector('.mapw'),q=Q.find(x=>x.id===V.sel);if(mw){mw.scrollIntoView({block:'center'});const sv=mw.querySelector('svg');if(sv&&q&&q.ll)mw.scrollLeft=(((q.ll[1]+HOME[1])/2+4.36)/.7)*sv.clientWidth-mw.clientWidth/2}});return}
-  if(el=g('[data-cfg]')){const k=el.dataset.cfg;CFG[k]=!CFG[k];cfgSave();if(k==='snd'&&CFG.snd)sfx('perk');if(k==='hap'&&CFG.hap)hap(40);if(k==='seasonal')applySeason();return render()}
+  if(el=g('[data-cfg]')){const k=el.dataset.cfg;CFG[k]=!CFG[k];cfgSave();if(k==='snd'&&CFG.snd){unlockWaywardAudio();sfx('perk');}if(k==='hap'&&CFG.hap)hap(40);if(k==='seasonal')applySeason();return render()}
   if(el=g('[data-cth]')){CFG.theme=el.dataset.cth;cfgSave();applyTheme();return render()}
   if(el=g('[data-wipe]')){const v=el.dataset.wipe;if(v==='ask')V.wipe=true;if(v==='no')V.wipe=false;if(v==='yes'){await eraseLedgerData();return}return render()}
   if(el=g('[data-bk]')){const v=el.dataset.bk;
