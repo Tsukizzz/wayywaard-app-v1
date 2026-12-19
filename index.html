@@ -1587,8 +1587,20 @@ function skills(){
 document.addEventListener('toggle',e=>{if(e.target.matches?.('.journal-entry')){const entries=[...document.querySelectorAll('.journal-entry')];const i=entries.indexOf(e.target);const row=e.target.querySelector('summary');if(i>=0){const all=[...Q.filter(q=>S.done[q.id]).map(q=>({...S.done[q.id]})),...S.rlog].sort((a,b)=>b.t-a.t);if(e.target.open&&all[i])V.journalExpanded=String(all[i].t)+'-'+i;else if(!e.target.open)V.journalExpanded=null;}}},true);
 function render(){
   if(V.tab==='rumours')V.tab='quests'; // Compatibility with older navigation state.
+  // Preserve the map's horizontal position across redraws (such as selecting a
+  // quest pin). Replacing the map HTML otherwise resets scrollLeft to zero on iOS.
+  const oldMap=V.tab==='map'?document.querySelector('#app .mapw'):null;
+  const previousMapScroll=oldMap?oldMap.scrollLeft:null;
   syncAchievements(false);plate2();hud();nav();
   photoRenderVersion++;clearPhotoURLs();document.getElementById("app").innerHTML=V.tab==="quests"?quests():V.tab==="map"?heralds()+mapv():V.tab==="skills"?skills2():journal2();hydratePhotos();showPhotoDraft();
+  if(previousMapScroll!==null){
+    const newMap=document.querySelector('#app .mapw');
+    if(newMap){
+      newMap.scrollLeft=previousMapScroll;
+      // iOS may apply scroll anchoring after the DOM update. Restore after layout.
+      requestAnimationFrame(()=>{if(newMap.isConnected)newMap.scrollLeft=previousMapScroll;});
+    }
+  }
 }
 function toast(a,b){
   const t=document.getElementById("toast");
@@ -1710,8 +1722,8 @@ document.addEventListener("click",async e=>{
   if(el=g("[data-sky]"))return readSkies();
   if(el=g("[data-close]")){V.open=false;return render()}
   if(el=g("[data-enc]")){if(S.enc&&el.dataset.enc==="1"){const e=ENC[S.enc.i],b=lvl(xpOf(e.sk)),L0=CL();S.rlog.push({id:"enc",title:"Encounter: "+tc(e.t.split(":")[0]),sk:e.sk,place:S.enc.at,d:dstr(),n:"",t:Date.now(),x:e.x});S.enc=null;syncAchievements(true);save();toast("Encounter resolved",`+${e.x} ${SK[e.sk].n}${lvl(xpOf(e.sk))>b?". A skill point awaits.":""}`);if(CL()>L0){sfx('level');hap([40,60,40,60,140]);lvlBurst(CL())}else{sfx('perk');hap(30)}}else{S.enc=null;save()}return render()}
-  if(el=g("[data-m]")){V.sel=el.dataset.m;render();centerMapOnHome();return}
-  if(el=g("[data-th]")){V.th=el.dataset.th;render();centerMapOnHome();return}
+  if(el=g("[data-m]")){e.preventDefault();V.sel=el.dataset.m;render();return}
+  if(el=g("[data-th]")){V.th=el.dataset.th;render();return}
   if(el=g("[data-skillview]")){V.skillView=el.dataset.skillview;return render()}
   if(el=g("[data-achfilter]")){V.achFilter=el.dataset.achfilter;return render()}
   if(el=g("[data-equip]")){const t=el.dataset.equip;if(!t||ACHIEVEMENTS.some(a=>a.title===t&&achEarned(a))){S.equippedTitle=t;save();toast("Title equipped",t||"Your title has been unequipped.")}return render()}

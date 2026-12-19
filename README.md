@@ -94,3 +94,13 @@ Invalid or unsuccessful postcode lookups now show: “Postcode error — please 
 
 ## Postcode input styling fix
 The welcome and Settings postcode inputs now have explicit, iOS-compatible background/text styling, including autofill overrides. Cache version bumped to v15. Upload index.html and service-worker.js.
+
+
+## Map pin centring fix
+Selecting a quest pin (or changing map appearance) now recentres the map on the saved Home location after the map redraws, rather than jumping to the far-left edge. Quest details and the selected route remain visible in the map interface. Upload index.html and service-worker.js. Test: https://tsukizzz.github.io/wayywaard-app-v1/
+
+## Map scroll persistence fix
+The Map tab now preserves its existing horizontal scroll offset when selecting
+quest pins or changing map themes, rather than recreating the SVG and resetting
+to the left. Initial entry to the Map tab still centres on the user's Home.
+Upload index.html and service-worker.js to GitHub Pages.
