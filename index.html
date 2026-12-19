@@ -874,8 +874,9 @@ waywardMusic.preload='none';
 let waywardMusicGain=null,waywardMusicSource=null;
 function applyWaywardMusicVolume(){
  const level=Math.max(0,Math.min(100,Number(CFG.musicVolume)||0))/100;
- // 50% on the slider now matches the previous 100% output.
- const gain=0.15*level;
+ // Triple the previous music gain: each slider percentage is now 3x louder.
+ // 50% = 22.5% gain; 100% = 45% gain.
+ const gain=0.45*level;
  if(waywardMusicGain)waywardMusicGain.gain.value=gain;
  else waywardMusic.volume=gain;
 }
@@ -935,14 +936,26 @@ function unlockWaywardAudio(){
 document.addEventListener('pointerdown',unlockWaywardAudio,{capture:true,passive:true});
 document.addEventListener('touchstart',unlockWaywardAudio,{capture:true,passive:true});
 document.addEventListener('click',unlockWaywardAudio,{capture:true,passive:true});
-// If music was already enabled on a previous visit, start it on the first
-// real interaction after relaunch. iOS will not permit autoplay on page load.
+// iOS blocks truly automatic audio on a fresh launch. Attempt playback at
+// launch, then start from the first interaction ANYWHERE in the app, without
+// requiring Settings to be opened or the music switch to be toggled.
+let waywardMusicStarting=false;
 function resumeWaywardMusicOnGesture(){
- if(CFG.music && !document.hidden && waywardMusic.paused)updateWaywardMusic(true);
+ if(!CFG.music || document.hidden || !waywardMusic.paused || waywardMusicStarting)return;
+ waywardMusicStarting=true;
+ connectWaywardMusicAudio();
+ try{
+  if(AC && AC.state==='suspended')AC.resume().catch(()=>{});
+  applyWaywardMusicVolume();
+  const pending=waywardMusic.play();
+  if(pending && typeof pending.then==='function'){
+   pending.then(()=>{waywardMusicStarting=false},()=>{waywardMusicStarting=false});
+  }else waywardMusicStarting=false;
+ }catch(e){waywardMusicStarting=false}
 }
-document.addEventListener('pointerdown',resumeWaywardMusicOnGesture,{capture:true,passive:true});
-document.addEventListener('touchstart',resumeWaywardMusicOnGesture,{capture:true,passive:true});
-document.addEventListener('click',resumeWaywardMusicOnGesture,{capture:true,passive:true});
+for(const eventName of ['touchend','pointerup','click','keydown']){
+ window.addEventListener(eventName,resumeWaywardMusicOnGesture,{capture:true,passive:true});
+}
 function sfxOld(k){
  if(!CFG.snd)return;
  try{
@@ -1604,6 +1617,12 @@ document.addEventListener("keydown",e=>{
 });
 render();
 showWelcome();
+// Try immediately on launch (allowed on some browsers); iPhone Safari will
+// start on the first real touch if its autoplay policy rejects this attempt.
+if(CFG.music){
+ applyWaywardMusicVolume();
+ waywardMusic.play().catch(()=>{}); // iOS: first user touch listener retries
+}
 function autoSky(){try{if(!CFG.auto)return;const now=Date.now(),k=SKY;if(!V.busy&&(!k||!k.w||now-k.t>54e5))readSkies(true);if(!tideBusy&&(!TIDE||now-TIDE.t>6*36e5))readTides(true)}catch(e){}}
 setTimeout(autoSky,800);
 document.addEventListener('input',e=>{if(e.target?.id!=='music-volume')return;CFG.musicVolume=Math.max(0,Math.min(100,Number(e.target.value)||0));const out=document.getElementById('music-volume-value');if(out)out.textContent=Math.round(CFG.musicVolume)+'%';applyWaywardMusicVolume();cfgSave();});
