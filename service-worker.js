@@ -1,5 +1,5 @@
-const CACHE_NAME = 'wayward-pwa-v2';
-const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png', './icons/apple-touch-icon.png'];
+const CACHE_NAME = 'wayward-pwa-v3';
+const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192-compass-v3.png', './icons/icon-512-compass-v3.png', './icons/icon-512-maskable-compass-v3.png', './icons/apple-touch-icon-compass-v3.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
 });
