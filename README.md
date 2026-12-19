@@ -32,3 +32,11 @@ This is the latest **Wayward** build with its existing gameplay and save identif
 
 ## iPhone audio fix
 This version unlocks the Web Audio context on the first touch and retries when iOS suspends it. Upload **all files** to the same GitHub Pages repository and allow the deployment to complete. In the installed app, check Settings → Appearance & atmosphere → Sound and Menu sounds. If the app was already open, fully close it and reopen it to receive the service worker update. Test with the iPhone volume up; also try switching off Silent Mode if sound is still inaudible.
+
+
+## Background music (new)
+- Music: `wayward-background.mp3` (uploaded royalty-free track). Upload this alongside `index.html`.
+- Open Settings > Appearance & atmosphere > Background music to enable it. It is OFF by default, loops quietly, and pauses when the app is backgrounded.
+- iOS requires a user tap before playback. The setting is independent of sound effects.
+- If music does not load, verify `https://YOUR-USERNAME.github.io/YOUR-REPOSITORY/wayward-background.mp3` opens.
+- Verify the music licence allows redistribution via a public GitHub Pages site; royalty-free does not necessarily mean redistribution is unrestricted.

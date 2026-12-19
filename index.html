@@ -800,7 +800,7 @@ function burst(title){if(!CFG.fx)return;
  for(let i=0;i<36;i++){const a=Math.random()*6.283,d=90+Math.random()*190;h+="<i class='sp' style='--x:"+(Math.cos(a)*d).toFixed(0)+"px;--y:"+(Math.sin(a)*d).toFixed(0)+"px;animation-delay:"+(Math.random()*.15).toFixed(2)+"s'></i>"}
  b.innerHTML=h;document.body.appendChild(b);setTimeout(()=>b.remove(),2200);
 }
-let CFG={auto:true,fx:true,snd:true,ui:true,hap:true,theme:'dark',seasonal:true};try{Object.assign(CFG,JSON.parse(localStorage.getItem('wl-cfg'))||{})}catch(e){}delete CFG.vol;
+let CFG={auto:true,fx:true,snd:true,ui:true,music:false,hap:true,theme:'dark',seasonal:true};try{Object.assign(CFG,JSON.parse(localStorage.getItem('wl-cfg'))||{})}catch(e){}delete CFG.vol;
 const cfgSave=()=>{try{localStorage.setItem('wl-cfg',JSON.stringify(CFG))}catch(e){}};
 function applyTheme(){const r=document.documentElement;if(CFG.theme==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',CFG.theme)}
 applyTheme();
@@ -857,13 +857,28 @@ function modal(){
  legacy+=`<p><button class='lnk' data-photo-export='1'>Download photos only</button> <button class='lnk' data-photo-import='1'>Restore photos only</button><input class='photo-input' id='photo-backup-input' type='file' accept='.json,application/json'></p>`;
  bk+=`<details class='backup-legacy' ${V.bk?'open':''}><summary>Legacy backup options</summary><div class='sr col'>${legacy}</div></details>`;
  m.innerHTML=`<div class='mod' data-cset='1'><div class='mp' role='dialog' aria-label='Settings'><h2 class='ci'>Settings</h2><p class='tip'>Manage Wayward and its appearance.</p>
- <details class='settings-group' ${V.settingsGroup==='appearance'?'open':''}><summary>Appearance &amp; atmosphere</summary>${tg('fx','Celebration effects')}${tg('snd','Sound')}${tg('ui','Menu sounds')}${tg('hap','Vibration on your phone')}${tg('seasonal','Seasonal atmosphere')}<div class='sr'><span>Theme</span><span class='chips' style='margin:0'>${th}</span></div></details>
+ <details class='settings-group' ${V.settingsGroup==='appearance'?'open':''}><summary>Appearance &amp; atmosphere</summary>${tg('fx','Celebration effects')}${tg('snd','Sound')}${tg('ui','Menu sounds')}${tg('music','Background music')}<p class='tip'>Quiet, looping fantasy music. Starts when you enable it; pauses when Wayward is in the background.</p>${tg('hap','Vibration on your phone')}${tg('seasonal','Seasonal atmosphere')}<div class='sr'><span>Theme</span><span class='chips' style='margin:0'>${th}</span></div></details>
  <details class='settings-group' ${V.settingsGroup==='skies'?'open':''}><summary>Weather &amp; skies</summary>${tg('auto','Read the skies when the app opens')}</details>
  <details class='settings-group' ${V.settingsGroup==='records'||V.bk?'open':''}><summary>Backups &amp; records</summary><div class='sr col'>${bk}</div></details>
  <details class='settings-group' ${V.settingsGroup==='developer'?'open':''}><summary>Advanced</summary><details class='advanced-dev' ${V.settingsGroup==='developer'?'open':''}><summary>Developer tools · GPS &amp; seasons</summary><div class='sr col'><p class='tip'>Normal play requires real GPS for quests with a mapped destination. Simulation resets on reload and marks test completions as simulated.</p><button class='tgl' data-gpstoggle='1' aria-pressed='${GPS_TEST.enabled}'>${GPS_TEST.enabled?'Disable':'Enable'} developer simulation</button>${GPS_TEST.enabled?`<p class='chips'>${[['near','Within range'],['far','Too far'],['poor','Inaccurate GPS'],['denied','Permission denied']].map(([k,n])=>`<button data-gpstest='${k}' aria-pressed='${GPS_TEST.scenario===k}'>${n}</button>`).join('')}</p>`:''}<div class='sr col'><p><b class='ci'>Season preview</b></p><p class='tip'>Preview the seasonal artwork and colours without changing the date. This is temporary and resets when you reload. Enable Seasonal atmosphere in Appearance to see the effect.</p><div class='chips'>${[['auto','Actual season'],['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']].map(([k,n])=>`<button data-season-test='${k}' aria-pressed='${SEASON_TEST===k}'>${n}</button>`).join('')}</div><p class='season-test-hint'>Showing: ${SEASONS[currentSeason()][0]}${SEASON_TEST==='auto'?' (automatic)':' (preview)'}</p></div></div></details></details>
  <details class='settings-group' ${V.wipe?'open':''}><summary>Danger zone</summary><div class='sr col'>${w}</div></details><p><button class='go' data-set='0'>Close settings</button></p></div></div>`;
 
  const np=m.querySelector('.mp');if(np)np.scrollTop=V.wipe?np.scrollHeight:sT;
+}
+// Background music is opt-in, independent of menu and achievement sound effects.
+// HTMLAudioElement works on iOS once play() is called directly from a user tap.
+const waywardMusic=new Audio('./wayward-background.mp3');
+waywardMusic.loop=true;
+waywardMusic.preload='none';
+waywardMusic.volume=0.075;
+function updateWaywardMusic(fromGesture=false){
+ if(!CFG.music || document.hidden){waywardMusic.pause();return;}
+ // Do not attempt autoplay on initial load: iOS requires an actual gesture.
+ if(!fromGesture && waywardMusic.paused)return;
+ const promise=waywardMusic.play();
+ if(promise&&typeof promise.catch==='function')promise.catch(err=>{
+  console.info('Background music requires a user tap or could not load:',err);
+ });
 }
 let AC=null;
 // iOS Safari requires Web Audio to be unlocked from a real touch/click gesture.
@@ -1477,7 +1492,7 @@ document.addEventListener("click",async e=>{
   if(V.set && e.target === document.querySelector('#modal .mod[data-cset]')){V.set=false;V.wipe=false;return render()}
   if(el=g('[data-set]')){V.set=el.dataset.set==='1';V.wipe=false;return render()}
   if(el=g('[data-map]')){V.sel=el.dataset.map;V.tab='map';V.open=false;render();requestAnimationFrame(()=>{const mw=document.querySelector('.mapw'),q=Q.find(x=>x.id===V.sel);if(mw){mw.scrollIntoView({block:'center'});const sv=mw.querySelector('svg');if(sv&&q&&q.ll)mw.scrollLeft=(((q.ll[1]+HOME[1])/2+4.36)/.7)*sv.clientWidth-mw.clientWidth/2}});return}
-  if(el=g('[data-cfg]')){const k=el.dataset.cfg;CFG[k]=!CFG[k];cfgSave();if(k==='snd'&&CFG.snd){unlockWaywardAudio();sfx('perk');}if(k==='hap'&&CFG.hap)hap(40);if(k==='seasonal')applySeason();return render()}
+  if(el=g('[data-cfg]')){const k=el.dataset.cfg;CFG[k]=!CFG[k];cfgSave();if(k==='music')updateWaywardMusic(true);if(k==='snd'&&CFG.snd){unlockWaywardAudio();sfx('perk');}if(k==='hap'&&CFG.hap)hap(40);if(k==='seasonal')applySeason();return render()}
   if(el=g('[data-cth]')){CFG.theme=el.dataset.cth;cfgSave();applyTheme();return render()}
   if(el=g('[data-wipe]')){const v=el.dataset.wipe;if(v==='ask')V.wipe=true;if(v==='no')V.wipe=false;if(v==='yes'){await eraseLedgerData();return}return render()}
   if(el=g('[data-bk]')){const v=el.dataset.bk;
@@ -1557,7 +1572,7 @@ render();
 showWelcome();
 function autoSky(){try{if(!CFG.auto)return;const now=Date.now(),k=SKY;if(!V.busy&&(!k||!k.w||now-k.t>54e5))readSkies(true);if(!tideBusy&&(!TIDE||now-TIDE.t>6*36e5))readTides(true)}catch(e){}}
 setTimeout(autoSky,800);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoSky()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)waywardMusic.pause();else{autoSky();if(CFG.music)updateWaywardMusic(true)}});
 
 // Installable web-app support. Never change existing save keys or photo database.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
