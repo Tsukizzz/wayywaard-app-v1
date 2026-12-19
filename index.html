@@ -874,8 +874,8 @@ waywardMusic.preload='none';
 let waywardMusicGain=null,waywardMusicSource=null;
 function applyWaywardMusicVolume(){
  const level=Math.max(0,Math.min(100,Number(CFG.musicVolume)||0))/100;
- // 100% on the slider equals the original quiet 7.5% playback level.
- const gain=0.075*level;
+ // 50% on the slider now matches the previous 100% output.
+ const gain=0.15*level;
  if(waywardMusicGain)waywardMusicGain.gain.value=gain;
  else waywardMusic.volume=gain;
 }
@@ -899,7 +899,7 @@ function updateWaywardMusic(fromGesture=false){
  if(!CFG.music || document.hidden){waywardMusic.pause();return;}
  if(fromGesture)connectWaywardMusicAudio();
  applyWaywardMusicVolume();
- // Do not attempt autoplay on initial load: iOS requires an actual gesture.
+ // iOS requires a user gesture to start playback after a fresh launch.
  if(!fromGesture && waywardMusic.paused)return;
  const promise=waywardMusic.play();
  if(promise&&typeof promise.catch==='function')promise.catch(err=>{
@@ -935,6 +935,14 @@ function unlockWaywardAudio(){
 document.addEventListener('pointerdown',unlockWaywardAudio,{capture:true,passive:true});
 document.addEventListener('touchstart',unlockWaywardAudio,{capture:true,passive:true});
 document.addEventListener('click',unlockWaywardAudio,{capture:true,passive:true});
+// If music was already enabled on a previous visit, start it on the first
+// real interaction after relaunch. iOS will not permit autoplay on page load.
+function resumeWaywardMusicOnGesture(){
+ if(CFG.music && !document.hidden && waywardMusic.paused)updateWaywardMusic(true);
+}
+document.addEventListener('pointerdown',resumeWaywardMusicOnGesture,{capture:true,passive:true});
+document.addEventListener('touchstart',resumeWaywardMusicOnGesture,{capture:true,passive:true});
+document.addEventListener('click',resumeWaywardMusicOnGesture,{capture:true,passive:true});
 function sfxOld(k){
  if(!CFG.snd)return;
  try{
@@ -1599,7 +1607,7 @@ showWelcome();
 function autoSky(){try{if(!CFG.auto)return;const now=Date.now(),k=SKY;if(!V.busy&&(!k||!k.w||now-k.t>54e5))readSkies(true);if(!tideBusy&&(!TIDE||now-TIDE.t>6*36e5))readTides(true)}catch(e){}}
 setTimeout(autoSky,800);
 document.addEventListener('input',e=>{if(e.target?.id!=='music-volume')return;CFG.musicVolume=Math.max(0,Math.min(100,Number(e.target.value)||0));const out=document.getElementById('music-volume-value');if(out)out.textContent=Math.round(CFG.musicVolume)+'%';applyWaywardMusicVolume();cfgSave();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)waywardMusic.pause();else{autoSky();if(CFG.music)updateWaywardMusic(true)}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)waywardMusic.pause();else{autoSky();if(CFG.music)updateWaywardMusic(false)}});
 
 // Installable web-app support. Never change existing save keys or photo database.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
