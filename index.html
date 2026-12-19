@@ -870,7 +870,7 @@ function modal(){
 const waywardMusic=new Audio('./wayward-background.mp3');
 waywardMusic.loop=true;
 waywardMusic.preload='none';
-waywardMusic.volume=0.075;
+waywardMusic.volume=0.0225;
 function updateWaywardMusic(fromGesture=false){
  if(!CFG.music || document.hidden){waywardMusic.pause();return;}
  // Do not attempt autoplay on initial load: iOS requires an actual gesture.
@@ -1586,4 +1586,3 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 </script>
 </body>
 </html>
-
