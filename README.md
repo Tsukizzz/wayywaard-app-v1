@@ -74,3 +74,10 @@ Live test: https://tsukizzz.github.io/wayywaard-app-v1/
 - Complete backups and legacy save codes now preserve Home.
 - Journey times are rough straight-line-derived estimates, not live routing.
 - Upload index.html and service-worker.js, then test https://tsukizzz.github.io/wayywaard-app-v1/
+
+## Postcode lookup fix
+- Recognises retired UK postcodes when postcodes.io supplies historical coordinates in the 404 response.
+- Explains historical coordinates to the user; map-area restrictions still apply.
+- Distinguishes unknown postcodes, service errors and connection failures.
+- Upload updated index.html and service-worker.js.
+- Live test: https://tsukizzz.github.io/wayywaard-app-v1/
