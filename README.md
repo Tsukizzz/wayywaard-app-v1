@@ -104,3 +104,10 @@ The Map tab now preserves its existing horizontal scroll offset when selecting
 quest pins or changing map themes, rather than recreating the SVG and resetting
 to the left. Initial entry to the Map tab still centres on the user's Home.
 Upload index.html and service-worker.js to GitHub Pages.
+
+## iPhone map pin jump fix v17
+Selecting a quest pin now retains the actual scrollable map DOM element while
+updating its SVG and quest information, preventing iOS Safari from resetting
+the scroll position when the map is redrawn. The previous scroll position is
+also restored after layout. Opening Map from another tab still centres on Home.
+Upload index.html and service-worker.js to GitHub Pages.
