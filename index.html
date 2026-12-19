@@ -353,6 +353,47 @@ body[data-seasonal="on"] .season-landscape{display:block}
 :root[data-theme="light"] #welcome-postcode,:root[data-theme="light"] #settings-home-postcode{color-scheme:light}
 
 
+/* iOS Safari: force a solid themed surface instead of the native white field. */
+#welcome-home-form #welcome-postcode,
+#settings-home-form #settings-home-postcode {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  background-color: #19252a !important;
+  background-image: none !important;
+  color: #e5e9e8 !important;
+  -webkit-text-fill-color: #e5e9e8;
+  border: 1px solid #66736d !important;
+  border-radius: 6px !important;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.22) !important;
+  color-scheme: dark;
+}
+#welcome-home-form #welcome-postcode::placeholder,
+#settings-home-form #settings-home-postcode::placeholder {
+  color: #a8b6b5 !important;
+  opacity: 1;
+}
+#welcome-home-form #welcome-postcode:-webkit-autofill,
+#settings-home-form #settings-home-postcode:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #19252a inset !important;
+  -webkit-text-fill-color: #e5e9e8 !important;
+  caret-color: #e5e9e8;
+}
+:root[data-theme="light"] #welcome-home-form #welcome-postcode,
+:root[data-theme="light"] #settings-home-form #settings-home-postcode {
+  background-color: #e3e8e8 !important;
+  color: #25343a !important;
+  -webkit-text-fill-color: #25343a;
+  border-color: #85969b !important;
+  color-scheme: light;
+}
+:root[data-theme="light"] #welcome-home-form #welcome-postcode::placeholder,
+:root[data-theme="light"] #settings-home-form #settings-home-postcode::placeholder { color: #596a70 !important; }
+:root[data-theme="light"] #welcome-home-form #welcome-postcode:-webkit-autofill,
+:root[data-theme="light"] #settings-home-form #settings-home-postcode:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #e3e8e8 inset !important;
+  -webkit-text-fill-color: #25343a !important;
+}
+
 /* iPhone / installed PWA touch and safe-area refinements */
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
 body{overscroll-behavior-y:contain;-webkit-tap-highlight-color:transparent}

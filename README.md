@@ -81,3 +81,16 @@ Live test: https://tsukizzz.github.io/wayywaard-app-v1/
 - Distinguishes unknown postcodes, service errors and connection failures.
 - Upload updated index.html and service-worker.js.
 - Live test: https://tsukizzz.github.io/wayywaard-app-v1/
+
+
+## Map labels and postcode styling (v13)
+- Selected route travel-time badge is positioned to avoid known town labels, Home and visible quest pins, and drawn above map markers for legibility.
+- Welcome and Settings postcode inputs use the existing app theme instead of iOS white defaults.
+- No changes to save data, GPS, quests or audio.
+- Upload index.html and service-worker.js. Test: https://tsukizzz.github.io/wayywaard-app-v1/
+
+## Postcode error copy update
+Invalid or unsuccessful postcode lookups now show: “Postcode error — please try again.” Out-of-map postcodes retain the more helpful map-area warning.
+
+## Postcode input styling fix
+The welcome and Settings postcode inputs now have explicit, iOS-compatible background/text styling, including autofill overrides. Cache version bumped to v15. Upload index.html and service-worker.js.
