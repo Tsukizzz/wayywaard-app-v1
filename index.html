@@ -1280,6 +1280,18 @@ function skills2(){
   return `<div class="sk"><div class="row"><h3>${SK[k].n}</h3><span>${rank(l)}, level ${l}${p?`, ${p} skill point${p>1?"s":""} to spend`:""}</span></div><p>${SK[k].d}</p><div class="bar"><i style="width:${pct}%"></i></div><p>${x} experience, ${100-pct} to the next level</p><div class="branchgrid"><div class="branchcap">I · Foundation</div>${card(perks[0])}<div class="branchcap">II · Choose a path</div>${card(perks[1])}${card(perks[3])}<div class="branchcap">III · Deepen your path</div>${card(perks[2])}${card(perks[4])}<div class="branchcap">IV · Mastery</div>${card(perks[5])}</div></div>`;
  }).join("")+"</div>";
 }
+// On entering the Map tab, position the horizontally scrollable map over Home.
+// Use the actual rendered SVG width, so this works on narrow iPhone screens.
+function centerMapOnHome(){
+ requestAnimationFrame(()=>{
+  const scroller=document.querySelector('.mapw');
+  const svg=scroller?.querySelector('svg');
+  if(!scroller||!svg)return;
+  const homeX=(HOME[1]+4.36)/.7*svg.getBoundingClientRect().width;
+  const target=homeX-scroller.clientWidth/2;
+  scroller.scrollLeft=Math.max(0,Math.min(target,scroller.scrollWidth-scroller.clientWidth));
+ });
+}
 function mapv(){
  const P=c=>[(c[1]+4.36)/.7*900,(51.7-c[0])/.24*500],h=P(HOME),R=reach()*30.2,sq=Q.find(x=>x.id===V.sel);
  const d=COAST.map((c,i)=>(i?"L":"M")+P(c).map(n=>n.toFixed(0)).join(" ")).join("")+"Z";
@@ -1568,7 +1580,7 @@ document.addEventListener("click",async e=>{
     const q=Q.find(x=>x.id===id);if(q&&q.b!=null)V.h=q.b;
     V.tab="quests";return render();
   }
-  if(el=g("[data-tab]")){V.tab=el.dataset.tab;V.reset=false;return render()}
+  if(el=g("[data-tab]")){V.tab=el.dataset.tab;V.reset=false;render();if(V.tab==="map")centerMapOnHome();return}
   if(el=g("[data-f]")){V.f=el.dataset.f;return render()}
   if(el=g("[data-done]")){
     const q=Q.find(x=>x.id===el.dataset.done);if(!q||S.done[q.id]||sealingQuests.has(q.id)||!inRange(q)||!vis(q))return;
