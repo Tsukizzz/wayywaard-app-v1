@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Wayward</title>
+<meta name="application-name" content="Wayward">
+<meta name="apple-mobile-web-app-title" content="Wayward">
+<meta name="claude:search" content="A quest log app that turns real life into quests around Aberavon, Port Talbot, Swansea and the Gower in South Wales. Pick quests such as beach walks, castle ruins and market visits, earn skill levels, and keep a chronicle. Styled like a fantasy RPG menu with a compass bar, in the spirit of Skyrim or Elder Scrolls.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1216">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Wayward — A Life Less Ordinary. Real-world quests, exploration and a Chronicle of adventures.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+:root{--bg:#e6eaec;--panel:#f3f5f6;--ink:#1c252b;--mute:#566670;--line:#a6b3ba;--gold:#7d5f22;--sel:#0f161a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1216;--panel:#141b20;--ink:#dde5e9;--mute:#8896a0;--line:#37444c;--gold:#c9a45a;--sel:#ffffff}}
+:root[data-theme="dark"]{--bg:#0d1216;--panel:#141b20;--ink:#dde5e9;--mute:#8896a0;--line:#37444c;--gold:#c9a45a;--sel:#ffffff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.55 "Crimson Pro",Georgia,serif}
+main{max-width:1040px;margin:0 auto;padding:20px 18px 48px}
+h1,h2,h3,.ci{font-family:Cinzel,"Trajan Pro",Georgia,serif;font-weight:500;letter-spacing:.04em;margin:0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.top h1{font-size:1.7rem}
+.top p{margin:0;color:var(--mute);font-style:italic}
+.plate{min-width:220px}
+.plate .ci{font-size:.95rem}
+.bar{height:3px;background:var(--line);margin-top:6px;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--gold)}
+.plate small{color:var(--mute)}
+/* compass */
+.compass{position:relative;height:74px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow:hidden;margin-bottom:6px;background:var(--panel);touch-action:pan-y}
+.tk{position:absolute;top:0;width:1px;height:8px;background:var(--line)}
+.tk.m{height:13px}.tk.b{height:20px;background:var(--mute)}
+.cd{position:absolute;top:22px;transform:translateX(-50%);font-family:Cinzel,serif;font-size:.95rem;color:var(--mute)}
+.caret{position:absolute;left:50%;bottom:0;width:0;height:0;border:7px solid transparent;border-bottom-color:var(--gold);border-top:0;transform:translateX(-50%)}
+.mk{position:absolute;top:42px;transform:translateX(-50%);width:28px;height:28px;display:grid;place-items:center}
+.mk b{width:11px;height:11px;border:2px solid var(--gold);transform:rotate(45deg);background:var(--panel)}
+.mk.on b{background:var(--gold)}
+.mk span{display:none;position:absolute;bottom:26px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:.85rem;background:var(--bg);border:1px solid var(--line);padding:0 8px}
+.mk.on span,.mk:hover span,.mk:focus-visible span{display:block}
+.cbtn{position:absolute;top:0;bottom:0;width:38px;color:var(--mute);font-size:1.1rem;z-index:2;background:var(--panel)}
+.cbtn:hover{color:var(--ink)}.cl{left:0}.cr{right:0}
+.read{display:flex;justify-content:space-between;color:var(--mute);font-size:.95rem;margin-bottom:18px;gap:12px;flex-wrap:wrap}
+/* tabs */
+nav{display:flex;gap:28px;justify-content:center;margin:6px 0 22px}
+nav button{font-family:Cinzel,serif;font-size:1.05rem;letter-spacing:.06em;color:var(--mute);padding:6px 2px;border-bottom:1px solid transparent}
+nav button[aria-current="true"]{color:var(--ink);border-bottom-color:var(--gold)}
+.split{display:grid;grid-template-columns:minmax(260px,1fr) 1.5fr;gap:34px}
+@media(max-width:760px){.split{grid-template-columns:1fr;gap:22px}.cd{font-size:.8rem}}
+.chips{display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:12px}
+.chips button{color:var(--mute);font-size:.98rem}
+.chips button[aria-pressed="true"]{color:var(--ink);border-bottom:1px solid var(--gold)}
+.list{border-top:1px solid var(--line)}
+.q{display:block;width:100%;text-align:left;padding:10px 10px 10px 14px;border-bottom:1px solid var(--line);color:var(--mute);border-left:2px solid transparent}
+.q:hover{color:var(--ink)}
+.q .t{display:block;font-size:1.12rem}
+.q .s{font-size:.9rem}
+.q.on{color:var(--sel);border-left-color:var(--gold);background:var(--panel)}
+.q.dn .t{text-decoration:line-through;text-decoration-color:var(--line)}
+.detail{background:var(--panel);border:1px solid var(--line);padding:24px 26px}
+.detail h2{font-size:1.5rem;margin-bottom:4px}
+.meta{color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 18px;font-size:.95rem}
+.rule{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--line)}
+.rule:before,.rule:after{content:"";flex:1;height:1px;background:var(--line)}
+.rule i{width:7px;height:7px;border:1px solid var(--gold);transform:rotate(45deg)}
+.detail p{margin:0 0 12px}
+.obj{list-style:none;padding:0;margin:0 0 14px}
+.obj li{margin-bottom:6px}
+.obj label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.obj input{margin-top:7px;accent-color:var(--gold)}
+.tip{color:var(--mute);font-style:italic;font-size:.98rem}
+.field{display:block;width:100%;margin:10px 0 14px;padding:8px 10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line)}
+.go{font-family:Cinzel,serif;font-size:1rem;letter-spacing:.06em;border:1px solid var(--gold);padding:8px 22px;color:var(--ink)}
+.go:hover{background:var(--gold);color:var(--bg)}
+.sk{padding:16px 0;border-bottom:1px solid var(--line)}
+.sk .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.sk h3{font-size:1.15rem}
+.sk p{margin:2px 0 0;color:var(--mute);font-size:.95rem}
+.j{padding:14px 0;border-bottom:1px solid var(--line)}
+.j h3{font-size:1.05rem}
+/* Quest location verification */
+.gps-panel{border:1px solid var(--line);background:var(--panel);padding:14px;margin:12px 0}
+.gps-panel h3{font-size:1rem;margin:0 0 6px;color:var(--gold)}
+.gps-panel p{margin:7px 0;font-size:.9rem}.gps-result{font-size:.88rem;color:var(--mute);margin:9px 0}
+.gps-verified{color:#77aa83}.gps-alert{color:#cf9c70}
+.gps-quest-tag{margin:12px 0 10px;font-size:.85rem;color:var(--gold)}.gps-quest-tag>span{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:6px 10px;background:var(--panel);font-weight:600}.gps-quest-tag .gps-result{margin-top:9px;line-height:1.45}.gps-quest-tag .gps-result[hidden]{display:none}
+/* Chronicle photographs */
+.photo-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.photo-pick{display:inline-flex;align-items:center;gap:8px;cursor:pointer;border:1px solid var(--gold);padding:8px 13px;color:var(--ink);font-family:Cinzel,serif;font-size:.83rem;letter-spacing:.03em}
+.photo-pick:hover{background:var(--gold);color:var(--bg)}
+.photo-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.photo-preview,.memory-photo{display:block;max-width:100%;max-height:360px;object-fit:contain;border:1px solid var(--line);border-radius:3px;margin:10px 0}
+.memory-photo{cursor:zoom-in;max-height:270px}
+.photo-note{font-size:.85rem;color:var(--mute)}
+.photo-lightbox{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:10px}
+.photo-lightbox img{max-width:96vw;max-height:82vh;object-fit:contain}
+.photo-lightbox button{color:#fff;border:1px solid #aaa;padding:8px 18px}
+
+.j p{margin:4px 0 0;color:var(--mute);font-style:italic}
+.empty{color:var(--mute);padding:22px 0}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--panel);border:1px solid var(--gold);padding:12px 22px;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s;max-width:90vw;z-index:5}
+.toast.show{opacity:1}
+.toast .ci{font-size:.95rem;color:var(--gold)}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+.bounty{border:1px solid var(--gold);padding:10px 16px;margin-bottom:20px;text-align:center}.bounty .ci{color:var(--gold);margin-right:10px}.lnk{border-bottom:1px solid var(--gold)}
+.q.lk{opacity:.6}
+.tree{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}@media(max-width:640px){.tree{grid-template-columns:1fr}}
+.perk{position:relative;display:block;width:100%;text-align:left;border:1px solid var(--line);padding:10px 12px;background:var(--panel)}
+.perk i{display:block;width:10px;height:10px;border:1px solid var(--gold);transform:rotate(45deg);margin:2px 0 10px 2px}
+.perk.own i{background:var(--gold)}
+.skillnav{display:flex;gap:9px;margin:0 0 18px}.skillnav button{flex:1;padding:12px 8px;border:1px solid var(--line);font-family:Cinzel,serif;background:var(--panel)}.skillnav button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
+.branchgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.branchgrid .perk{min-height:104px}.branchcap{grid-column:1/-1;font-size:.78rem;text-transform:uppercase;letter-spacing:.14em;color:var(--gold);margin:8px 0 0}.branchgrid .perk.master{grid-column:1/-1}.perk em{display:block;margin-top:7px}.achfilters{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.achfilters button{border:1px solid var(--line);padding:7px 12px}.achfilters button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}.ft.secret:not(.on){border-style:dashed}.ft small{display:block;margin-top:8px;color:var(--gold)}.titlelist{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.titlelist button{padding:9px 12px;border:1px solid var(--line)}.titlelist button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
+@media(max-width:460px){.branchgrid{gap:7px}.branchgrid .perk{padding:9px}}.perk.own{border-color:var(--gold)}.perk.no{opacity:.55;cursor:default}.perk.can:hover{border-color:var(--gold)}
+.perk b{display:block;font-family:Cinzel,serif;font-weight:500}.perk span{display:block;color:var(--mute);font-size:.92rem}.perk em{font-size:.9rem;color:var(--gold);font-style:normal}
+@media(min-width:641px){.perk:not(:last-child):after{content:"";position:absolute;right:-13px;top:17px;width:13px;height:1px;background:var(--gold)}}
+.feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:12px}.ft{border:1px solid var(--line);padding:10px 12px;color:var(--mute)}.ft.on{border-color:var(--gold);color:var(--ink)}.ft b{display:block;font-family:Cinzel,serif;font-weight:500}.ft span{font-size:.9rem}
+.mapw{overflow-x:auto;border:1px solid var(--line);margin-bottom:16px}.mapw svg{display:block;width:100%;min-width:680px}
+.map{--land:#dfe5e8;--sea:#c2d1da;--cst:#77909c;--ink2:#1c252b;--fog:#e6eaec;--pin:var(--gold)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .map{--land:#18222a;--sea:#0e1a23;--cst:#43586a;--ink2:#dde5e9;--fog:#0d1216}}
+:root[data-theme="dark"] .map{--land:#18222a;--sea:#0e1a23;--cst:#43586a;--ink2:#dde5e9;--fog:#0d1216}
+:root:root .map[data-th="parch"]{--land:#e3d3a6;--sea:#bdc7b4;--cst:#8a6f3b;--ink2:#3b2c14;--fog:#cdbb8a;--pin:#7a4a14}
+:root:root .map[data-th="moon"]{--land:#141b2f;--sea:#090e1c;--cst:#4a5a88;--ink2:#cfd8f5;--fog:#070b16;--pin:#e0c070}
+.lnd{fill:var(--land)}.sea{fill:var(--sea);stroke:var(--cst);stroke-width:1.5}.fog{fill:var(--fog);opacity:.62}.ring{fill:none;stroke:var(--pin);stroke-dasharray:6 6;opacity:.7}.rt{stroke:var(--pin);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:4 8;animation:flow 1.2s linear infinite}.rt.glow{stroke-width:9;stroke-dasharray:none;opacity:.55;filter:url(#gl);animation:pulse 2.4s ease-in-out infinite}@keyframes flow{to{stroke-dashoffset:-24}}@keyframes pulse{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.rt,.rt.glow{animation:none}}
+.ic{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}.map .ic{color:var(--ink2)}.pill{fill:var(--land);stroke:var(--pin);stroke-width:1.5}
+.sky{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 20px;border:1px solid var(--line);padding:14px 16px;margin-bottom:18px;background:var(--panel)}.sky h3{font-size:.95rem;color:var(--gold);margin-bottom:4px}.sky p{margin:0 0 4px}.skyb{grid-column:1/-1}.sky .go:disabled{opacity:.6;cursor:default}
+@media(max-width:760px){.sky{grid-template-columns:1fr}nav button{padding:12px 6px;font-size:.9rem}}
+.hd{margin-bottom:18px;border-top:1px solid var(--gold);border-bottom:1px solid var(--line);background:var(--panel)}
+.hdb{display:grid;grid-template-columns:repeat(3,1fr);width:100%;text-align:center;padding:12px 4px 6px}
+.hdc{padding:2px 6px;border-left:1px solid var(--line)}.hdc:first-child{border-left:0}
+.hdc svg{width:30px;height:30px;color:var(--gold);display:block;margin:0 auto 2px}
+.hdc .k{font-family:Cinzel,serif;font-size:.75rem;color:var(--mute);letter-spacing:.1em}.hdc .v{font-size:1rem;line-height:1.25}
+.hdt{display:block;grid-column:1/-1;margin-top:8px;font-size:.82rem;color:var(--mute);font-style:italic}
+.burst{position:fixed;inset:0;z-index:40;pointer-events:none;display:grid;place-items:center;overflow:hidden}
+.bglow{position:absolute;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,#fff6d0 0,#f0c25a 28%,rgba(240,194,90,0) 70%);animation:bg 1.3s ease-out forwards}@keyframes bg{from{transform:scale(.1);opacity:1}to{transform:scale(4.5);opacity:0}}
+.bring{position:absolute;width:120px;height:120px;border:2px solid #f0c25a;border-radius:50%;animation:br 1.2s ease-out forwards}.bring.r2{animation-delay:.18s;border-color:#fff3c4}@keyframes br{from{transform:scale(.2);opacity:1}to{transform:scale(5);opacity:0}}
+.sp{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ffe08a;box-shadow:0 0 10px 3px #f0b948;animation:spk 1.2s ease-out forwards}@keyframes spk{to{transform:translate(var(--x),var(--y)) scale(.2);opacity:0}}
+.btx{position:relative;font-family:Cinzel,serif;font-size:1.6rem;letter-spacing:.14em;color:#fff3c4;text-shadow:0 0 18px #f0b948,0 2px 4px #000;text-align:center;padding:0 20px;animation:bt 2s ease-out forwards}.btx small{display:block;font-size:.85rem;letter-spacing:.08em;margin-top:6px}@keyframes bt{0%{opacity:0;transform:scale(.8)}20%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-12px)}}
+#compass{position:sticky;top:env(safe-area-inset-top,0px);z-index:12;background:var(--bg);padding-bottom:12px;max-height:62vh;overflow-y:auto}#compass .cmp{margin-bottom:0}#compass .fp{margin:12px 0 0}
+body:before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:13}
+.plate{min-width:0}.cogb{width:46px;height:46px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;color:var(--gold)}.cogb:hover{border-color:var(--gold)}
+.cmp{display:grid;grid-template-columns:auto 1fr auto;gap:10px 14px;align-items:center;border-top:1px solid var(--gold);border-bottom:1px solid var(--line);background:var(--panel);padding:10px 12px;margin-bottom:12px}
+.lv{line-height:1.15}.lv .ci{display:block;font-size:.95rem}.lv small{display:block;color:var(--mute);font-size:.82rem}.pts{color:var(--gold);font-size:.82rem;border-bottom:1px solid var(--gold);animation:pg 2.2s ease-in-out infinite}@keyframes pg{50%{text-shadow:0 0 10px var(--gold)}}
+.xt{position:relative;height:40px;background:repeating-linear-gradient(90deg,var(--mute) 0 1px,transparent 1px 10%) 0 35%/100% 14px no-repeat}.xt:before{content:'';position:absolute;left:0;right:0;top:35%;height:1px;background:var(--line)}
+.xf{position:absolute;left:0;top:calc(35% - 2px);height:4px;background:var(--gold);box-shadow:0 0 10px var(--gold);transition:width .6s}.xm{position:absolute;top:35%;width:12px;height:12px;border:2px solid var(--gold);background:var(--panel);transform:translate(-50%,-50%) rotate(45deg)}.xl{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:.8rem;color:var(--mute)}
+.fh{display:flex;flex-direction:column;align-items:center;gap:2px;font-family:Cinzel,serif;font-size:.78rem;letter-spacing:.06em;color:var(--ink);border:1px solid var(--gold);padding:6px 10px}.fh svg{width:22px;height:22px;color:var(--gold);fill:var(--gold);stroke:var(--gold)}.fh:hover,.fh[aria-expanded='true']{background:var(--gold);color:var(--bg)}.fh:hover svg,.fh[aria-expanded='true'] svg{color:var(--bg);fill:var(--bg);stroke:var(--bg)}
+.fp{border:1px solid var(--line);background:var(--panel);padding:14px 16px;margin-bottom:16px}.fr1{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}.fr1 .chips{margin:0}.fp .k{font-family:Cinzel,serif;font-size:.8rem;color:var(--gold);min-width:52px}.fres{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.fres h3{font-size:1.1rem}
+.mod{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px}.mp{background:var(--bg);border:1px solid var(--gold);max-width:440px;width:100%;max-height:90vh;overflow:auto;padding:20px 22px}.sr{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.sr.col{display:block}.tgl{border:1px solid var(--gold);padding:4px 16px;font-family:Cinzel,serif;font-size:.85rem}.tgl[aria-pressed='true']{background:var(--gold);color:var(--bg)}.go.dg{border-color:#b5483b}.go.dg:hover{background:#b5483b;color:#fff}
+.tx{width:100%;font:.85rem monospace;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:8px;resize:none}
+.crk{position:fixed;inset:0;z-index:50;pointer-events:none;transition:opacity .9s}.crk.out{opacity:0}.crk:before{content:'';position:absolute;inset:0;background:radial-gradient(circle,rgba(0,0,0,0) 20%,rgba(0,0,0,.45))}.crk svg{position:absolute;inset:0;width:100%;height:100%}
+.cr{fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;filter:drop-shadow(0 0 5px #9fd0ff);animation:crk .35s ease-out forwards}@keyframes crk{to{stroke-dashoffset:0}}
+.cfl{position:absolute;inset:0;background:#fff;opacity:0;animation:cf .6s ease-out}@keyframes cf{0%{opacity:.85}100%{opacity:0}}
+main.shk{animation:shk .55s linear 2}@keyframes shk{0%,100%{transform:translate(0)}20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-4px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(6px,3px)}}
+.burst.big .bglow{width:420px;height:420px}.burst.big .bring{width:180px;height:180px;border-width:3px}.burst.big .btx{margin-top:230px;animation-duration:3s}.bst{position:absolute;width:120px;height:120px;color:#ffe08a;fill:#ffd86a;stroke:#fff3c4;stroke-width:.6;filter:drop-shadow(0 0 18px #f0b948);animation:bs 2.8s ease-out forwards}@keyframes bs{0%{opacity:0;transform:scale(.2) rotate(-40deg)}25%{opacity:1;transform:scale(1.15) rotate(0)}80%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.4)}}
+@media(prefers-reduced-motion:reduce){.pts{animation:none}.xf{transition:none}}
+@media(max-width:760px){.cmp{grid-template-columns:auto 1fr}.fh{grid-column:1/-1;flex-direction:row;justify-content:center}}
+.dnh{display:block;width:100%;text-align:left;padding:14px 12px 10px;font-family:Cinzel,serif;color:var(--gold);letter-spacing:.06em}.dlist{margin-top:10px;border-top:1px solid var(--gold)}
+.tid{border-top:1px solid var(--line);margin-bottom:18px}.tr{display:flex;align-items:baseline;gap:4px 12px;padding:9px 2px;border-bottom:1px solid var(--line);flex-wrap:wrap}.tl{font-family:Cinzel,serif;font-size:.78rem;letter-spacing:.08em;color:var(--gold);min-width:64px}.tt{flex:1;min-width:150px}.ta{font-size:.88rem;color:var(--mute);font-style:italic}
+.hdp{padding:4px 18px 16px;border-top:1px solid var(--line)}.hdp p{margin:10px 0 0}.hdp .go{margin-top:14px}.hdp .go:disabled{opacity:.6;cursor:default}
+.fx{pointer-events:none}.rn{stroke:#8fb4d8;stroke-width:1.4;opacity:.7;animation:fall .9s linear infinite}@keyframes fall{to{transform:translate(-22px,560px)}}
+.snw{fill:#fff;opacity:.85;animation:snow 7s linear infinite}@keyframes snow{50%{transform:translate(18px,270px)}to{transform:translate(-8px,540px)}}
+.cl{fill:#a9b6bf;opacity:.38;animation:drift 70s linear infinite}@keyframes drift{from{transform:translateX(-300px)}to{transform:translateX(1200px)}}
+.star{fill:#fff;animation:tw 3s ease-in-out infinite}@keyframes tw{50%{opacity:.25}}
+.flash{fill:#fff;opacity:0;animation:fl 7s infinite}@keyframes fl{0%,92%,96%,100%{opacity:0}94%{opacity:.55}}
+.fogfx{animation:fg 8s ease-in-out infinite}@keyframes fg{50%{opacity:.18}}
+@media(prefers-reduced-motion:reduce){.rn,.snw,.cl,.star,.flash,.fogfx{animation:none}.flash{display:none}}
+.lb{font:600 14px "Crimson Pro",Georgia,serif;fill:var(--ink2);text-anchor:start}.pin .lb{text-anchor:middle;paint-order:stroke;stroke:var(--land);stroke-width:4px}
+.pin{cursor:pointer}.pin rect{fill:var(--land);stroke:var(--pin);stroke-width:2.2}.pin.dn rect,.pin.on rect{fill:var(--pin)}.pin.lk{opacity:.6}.q2{font:600 18px Cinzel,serif;fill:var(--ink2);text-anchor:middle}
+.hm{fill:var(--pin);stroke:var(--land);stroke-width:2}
+.dw{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}.back{display:none}
+@media(max-width:760px){body{font-size:18px}nav{position:fixed;left:0;right:0;bottom:0;margin:0;z-index:15;background:var(--panel);border-top:1px solid var(--line);justify-content:space-around;gap:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}nav button{padding:12px 14px}main{padding-bottom:104px}.toast{z-index:18;bottom:calc(88px + env(safe-area-inset-bottom,0px))}.q{padding:14px 12px}.chips{gap:2px 4px}.chips button{padding:10px 8px}.cbtn{width:48px}.mk{width:44px;height:44px;top:30px}.go{padding:12px 26px}.obj label{padding:4px 0}}
+@media(max-width:760px){.dw{display:none}.dw.open{display:block;position:fixed;inset:0;z-index:20;max-height:none;background:var(--bg);padding:calc(env(safe-area-inset-top,0px) + 12px) 14px calc(env(safe-area-inset-bottom,0px) + 28px)}.dw.open .back{display:block;margin-bottom:12px;font-family:Cinzel,serif;color:var(--gold);border-bottom:1px solid var(--gold)}}.twn{font:italic 16px "Crimson Pro",serif;fill:var(--ink2);opacity:.65;text-anchor:middle}
+
+/* Ledger polish: presentation only; existing mechanics and storage are unchanged. */
+.quest-summary{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 6px}
+.quest-summary span{border:1px solid var(--line);padding:3px 9px;font-size:.86rem;color:var(--mute);border-radius:3px}
+.quest-summary .quest-xp{border-color:var(--gold);color:var(--gold);font-weight:600}
+.quest-more{margin:9px 0 16px;border-top:1px solid var(--line);padding-top:7px}
+.quest-more summary,.sky-more summary{cursor:pointer;color:var(--gold);font-size:.92rem;list-style-position:inside}
+.quest-more .meta{padding:10px 0}.quest-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.quest-actions .go{font-size:.86rem;padding:7px 13px}
+.journal-head{display:flex;align-items:center;gap:12px;justify-content:space-between;min-width:0}
+.journal-head h3{flex:1;min-width:0;line-height:1.4}.journal-date{font-size:.84rem;color:var(--mute);white-space:nowrap}
+.journal-entry{padding:0;border-bottom:1px solid var(--line)}
+.journal-entry summary{cursor:pointer;list-style:none;padding:15px 8px;position:relative}
+.journal-entry summary::-webkit-details-marker{display:none}
+.journal-entry summary:after{content:'⌄';position:absolute;right:7px;top:17px;color:var(--gold)}
+.journal-entry[open] summary:after{content:'⌃'}
+.journal-entry[open]{background:var(--panel)}
+.journal-entry .journal-body{padding:0 14px 16px}
+.journal-entry .meta{font-size:.86rem;gap:2px 12px}
+.journal-entry .memory-photo{max-height:330px;max-width:100%;border-radius:4px}
+/* Small Chronicle cover photographs, visible even when entries are folded. */
+.journal-thumb{width:52px;height:52px;flex:0 0 52px;display:none;overflow:hidden;border:1px solid var(--line);border-radius:4px;background:var(--panel);align-items:center;justify-content:center}
+.journal-thumb.has-photo{display:flex}
+.journal-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.journal-head{justify-content:flex-start;padding-right:20px}
+.journal-head h3{margin:0}
+.journal-date{margin-left:auto}
+@media(max-width:480px){.journal-thumb{width:44px;height:44px;flex-basis:44px}.journal-head{gap:8px}.journal-date{font-size:.75rem}}
+
+.perk{border-radius:4px;transition:border-color .16s,background .16s}
+.perk.own{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 8%,var(--panel))}
+.perk.can{border-color:var(--gold);box-shadow:inset 3px 0 var(--gold)}
+.perk.no{opacity:.68}.perk.own em{color:var(--gold)}
+.branchcap{border-bottom:1px solid var(--line);padding-bottom:5px;margin-top:16px}
+.branchgrid .perk span{display:block;margin-top:4px;font-size:.92rem;line-height:1.35}
+.branchgrid .perk em{font-size:.8rem;font-style:normal;color:var(--mute)}
+.sky-compact{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sky-compact>div{border-right:1px solid var(--line);padding-right:8px}
+.sky-compact>div:last-child{border-right:0}.sky-compact .ci{font-size:.82rem;color:var(--gold)}
+.sky-compact p{margin:4px 0;font-size:.95rem}.sky-more{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.sky-more .tip{font-size:.85rem}.sky-refresh{margin-top:12px}
+.settings-group{border-bottom:1px solid var(--line);padding:9px 0}
+.settings-group>summary{font-family:Cinzel,serif;color:var(--gold);cursor:pointer;padding:9px 0;font-size:.95rem}
+.settings-group[open]>summary{border-bottom:1px solid var(--line)}
+.settings-group .sr:last-child{border-bottom:0}.settings-group .tip{font-size:.88rem}
+.mp .go{margin-top:6px}
+@media(max-width:640px){.sky-compact{grid-template-columns:1fr;gap:5px}.sky-compact>div{border-right:0;border-bottom:1px solid var(--line);padding:5px 0}.journal-date{font-size:.76rem}.detail{padding:18px 16px}.branchgrid{gap:8px}.branchgrid .perk{padding:10px}.quest-summary span{font-size:.81rem}}
+@media(prefers-reduced-motion:reduce){.perk{transition:none}}
+
+/* Quality-of-life controls: compact and consistent with the existing ledger. */
+
+/* Fleeting opportunities: compact, quiet prominence rather than a new quest system. */
+.moment-board{margin:0 0 17px;padding:13px 15px;border:1px solid var(--gold);border-radius:6px;background:var(--panel)}
+.moment-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:9px}
+.moment-head .ci{color:var(--gold)}
+.moment-head small,.moment-note{color:var(--muted);font-size:.82rem}
+.moment-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:8px}
+.moment-card{display:block;text-align:left;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--text);cursor:pointer}
+.moment-card:hover,.moment-card:focus-visible{border-color:var(--gold)}
+.moment-card strong{display:block;font-size:.96rem;margin:4px 0}
+.moment-card small{display:block;color:var(--muted);line-height:1.4}
+.moment-kind{font-size:.7rem;color:var(--gold);letter-spacing:.08em;text-transform:uppercase}
+.moment-note{margin:9px 0 0;line-height:1.5}
+@media(max-width:560px){.moment-board{padding:11px}.moment-list{grid-template-columns:1fr}}
+
+.quest-finder{margin:12px 0 15px;padding:12px;border:1px solid var(--line);border-radius:5px;background:var(--panel)}
+.quest-finder .field{width:100%;box-sizing:border-box;margin:0 0 8px}
+.quest-filter-row{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.quest-filter-row select{max-width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:8px;border-radius:3px;font:inherit;font-size:.88rem}
+.quest-filter-row label{font-size:.82rem;color:var(--mute)}
+.quest-filter-count{font-size:.8rem;color:var(--mute);margin-top:8px}
+.quest-navigate{display:inline-flex;align-items:center;gap:5px;text-decoration:none;color:var(--gold);border:1px solid var(--line);border-radius:3px;padding:8px 12px;font-size:.86rem}
+.quest-navigate:hover,.quest-navigate:focus-visible{border-color:var(--gold)}
+.backup-primary{margin:8px 0 5px}.backup-primary .go{max-width:100%}
+@media(max-width:760px){.quest-filter-row select{flex:1;min-width:120px}.quest-finder{padding:10px}}
+/* Gentle seasonal atmosphere: original colours remain the foundation. */
+:root[data-season="spring"]{--season-accent:#6e9879;--season-haze:rgba(109,153,119,.12)}
+:root[data-season="summer"]{--season-accent:#648977;--season-haze:rgba(111,155,181,.105)}
+:root[data-season="autumn"]{--season-accent:#ad7549;--season-haze:rgba(183,112,54,.15)}
+:root[data-season="winter"]{--season-accent:#7e9db0;--season-haze:rgba(127,160,182,.14)}
+body[data-seasonal="on"]{background-image:radial-gradient(ellipse at 85% 0%,var(--season-haze),transparent 50%);background-attachment:fixed}
+body[data-seasonal="on"] .top{border-bottom:1px solid var(--season-accent);padding-bottom:12px}
+body[data-seasonal="on"] .sky{background-image:linear-gradient(125deg,var(--season-haze),transparent 65%)}
+
+/* Seasonal landscape is a quiet decorative part of the existing masthead. */
+.season-landscape{display:none;position:relative;isolation:isolate;overflow:hidden;height:94px;margin:10px 0 2px;border-bottom:1px solid var(--line);border-radius:7px 7px 0 0;background:linear-gradient(180deg,var(--season-haze),transparent 90%);pointer-events:none}
+body[data-seasonal="on"] .season-landscape{display:block}
+.season-landscape svg{width:100%;height:100%;display:block;color:var(--season-accent)}
+.season-landscape .land-hill{fill:currentColor;opacity:.10}
+.season-landscape .land-hill.front{opacity:.16}
+.season-landscape .land-line{stroke:currentColor;stroke-width:1.5;fill:none;opacity:.36;stroke-linecap:round}
+.season-landscape .land-sun{fill:currentColor;opacity:.19}
+.season-landscape .land-ornament{fill:currentColor;opacity:.45}
+/* Summer: restrained blue sky, soft leafy greens; consistent with the other seasons. */
+:root[data-season="summer"] .season-landscape{background:linear-gradient(180deg,rgba(133,171,191,.15) 0%,rgba(157,185,192,.075) 57%,rgba(116,152,121,.035) 91%,transparent 100%)}
+:root[data-season="summer"] .season-landscape .land-hill{fill:#6b9676;opacity:.14}
+:root[data-season="summer"] .season-landscape .land-hill.front{fill:#537f64;opacity:.20}
+:root[data-season="summer"] .season-scene.summer .land-ornament{fill:#4c8060;opacity:.53}
+:root[data-season="summer"] .season-scene.summer .land-line{stroke:#537e64;opacity:.39}
+:root[data-season="summer"] .season-scene.summer .land-sun{fill:#bea66b;opacity:.30}
+.season-landscape .season-scene{display:none}
+:root[data-season="spring"] .season-scene.spring,
+:root[data-season="summer"] .season-scene.summer,
+:root[data-season="autumn"] .season-scene.autumn,
+:root[data-season="winter"] .season-scene.winter{display:block}
+@media(max-width:560px){.season-landscape{height:69px;margin-top:8px}}
+.season-test-hint{font-size:.85rem;color:var(--mute);margin-top:8px}
+.season-caption{font-size:.8rem;color:var(--mute);font-style:italic;letter-spacing:.04em;margin-top:4px}
+.quest-variation{border-left:2px solid var(--gold);padding:9px 13px;margin:12px 0;background:var(--season-haze,rgba(125,95,34,.05));font-size:.92rem}
+.quest-variation strong{font-family:Cinzel,Georgia,serif;font-size:.78rem;letter-spacing:.04em}
+.memory-feature{border:1px solid var(--line);border-radius:9px;padding:12px 14px;margin:16px 0 20px;background:var(--panel)}
+.memory-feature h3{font-size:.92rem;margin-bottom:8px;color:var(--gold)}
+.memory-feature button{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+.memory-feature .journal-thumb{flex:0 0 54px;width:54px;height:54px}
+.memory-feature .memory-info{display:flex;flex-direction:column;min-width:0}
+.memory-feature .memory-info small{color:var(--mute)}
+.quest-celebration{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:20px;background:rgba(9,15,21,.72);backdrop-filter:blur(3px)}
+.quest-celebration-panel{width:min(440px,100%);background:var(--panel);color:var(--ink);border:2px solid var(--gold);box-shadow:0 20px 80px #0007;border-radius:10px;padding:27px 22px;text-align:center;position:relative;animation:questReveal .3s ease-out}
+.quest-celebration-seal{font-size:2.7rem;color:var(--gold);line-height:1.2;animation:sealIn .45s ease-out}
+.quest-celebration-panel h2{font-size:1.45rem;margin:8px 0}
+.quest-celebration-panel .celebration-xp{font-size:1.2rem;color:var(--gold);font-weight:bold;margin:13px 0}
+.quest-celebration-panel .celebration-unlocks{border-top:1px solid var(--line);padding-top:12px;margin-top:12px;font-size:.94rem}
+.quest-celebration-panel .go{margin-top:17px;padding:9px 23px}
+@keyframes questReveal{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes sealIn{from{transform:scale(1.5) rotate(-12deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.quest-celebration-panel,.quest-celebration-seal{animation:none!important}}
+
+/* Quiet map polish: an earned seal for visited destinations, not a new progression system. */
+.map-legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;margin:0 0 10px;color:var(--mute);font-size:.88rem}
+.map-legend-item{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.map-symbol{width:13px;height:13px;display:inline-grid;place-items:center;flex:none;border:1.5px solid var(--gold);transform:rotate(45deg);font-size:11px;line-height:1}
+.map-symbol.visited{background:var(--gold);color:var(--panel);border-radius:50%;transform:none;width:17px;height:17px;font-weight:bold}
+.map-symbol.unknown{border:0;transform:none;font-family:Cinzel,serif;font-weight:bold}
+.map-legend-count{margin-left:auto;font-variant-numeric:tabular-nums}
+.pin.visited .seal-ring{fill:var(--gold);stroke:var(--panel);stroke-width:2}
+.pin.visited .seal-check{fill:var(--panel);font:bold 13px Georgia,serif;text-anchor:middle;pointer-events:none}
+.pin.on .selection-ring{fill:none;stroke:var(--gold);stroke-width:1.6;stroke-dasharray:3 3;pointer-events:none}
+.pin:focus-visible{outline:none}.pin:focus-visible .selection-ring{stroke:var(--ink);stroke-width:3;stroke-dasharray:none}
+.mapw{border-radius:3px}.detail{border-radius:3px}
+.detail .go:focus-visible,.chips button:focus-visible{outline-offset:4px}
+.map-visited-note{color:var(--gold);font-size:.85rem;letter-spacing:.02em;margin:3px 0 8px!important}
+.map-legend + .mapw{margin-top:0}
+@media(max-width:600px){.map-legend{gap:6px 12px;font-size:.81rem}.map-legend-count{margin-left:0;width:100%}}
+
+/* Named destination card: compact, compatible with existing parchment UI. */
+.destination-panel{margin:12px 0;padding:13px 15px;border:1px solid var(--line);border-left:3px solid var(--gold);background:var(--panel);border-radius:5px}
+.destination-caption{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin-bottom:6px}
+.destination-panel strong{display:block;font-family:Cinzel,serif;font-size:1.05rem;font-weight:500}
+.destination-panel .tip{margin:5px 0;font-size:.82rem}
+.destination-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.destination-actions label{font-size:.8rem;color:var(--mute)}
+.destination-actions select{max-width:210px;min-height:38px;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:7px;border-radius:4px}
+.destination-actions .lnk,.destination-actions .quest-navigate{min-height:38px;display:inline-flex;align-items:center;padding:7px 10px}
+
+/* Compact secondary features: rumour board and legacy utilities */
+.rumour-drawer{max-width:100%;margin:12px 0 18px;border:1px solid var(--gold);border-radius:6px;padding:10px 14px}
+.rumour-drawer>summary{cursor:pointer;list-style-position:inside;font-size:.93rem}
+.rumour-drawer .rumour-content{max-width:680px;margin:12px auto 0}
+.rumour-drawer .j{margin:10px 0}
+.backup-legacy,.advanced-dev{margin-top:14px;border-top:1px solid var(--gold);padding-top:10px}
+.backup-legacy>summary,.advanced-dev>summary{cursor:pointer}
+/* A one-time invitation, distinct from the settings dialog. */
+.welcome-layer{position:fixed;inset:0;z-index:10000;background:rgba(4,8,12,.82);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto}
+.welcome-panel{width:min(100%,490px);max-height:calc(100dvh - 40px);overflow-y:auto;background:var(--panel);color:var(--ink);border:1px solid var(--gold);padding:clamp(22px,5vw,38px);text-align:center;box-shadow:0 18px 65px #0008}
+.welcome-seal{color:var(--gold);font-size:2.5rem;line-height:1.2;margin-bottom:12px}
+.welcome-panel h2{font-size:1.55rem;margin-bottom:12px}
+.welcome-panel p{margin:0 0 14px}.welcome-panel .tip{font-size:.98rem}
+.welcome-panel .go{margin-top:12px;max-width:100%}
+
+/* iPhone / installed PWA touch and safe-area refinements */
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{overscroll-behavior-y:contain;-webkit-tap-highlight-color:transparent}
+button,summary,label,[role="button"]{touch-action:manipulation}
+input,select,textarea{max-width:100%;border-radius:3px}
+.mapw{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
+.dw.open,.mp,.welcome-panel,.quest-celebration-panel,.photo-lightbox{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+@media (hover:none) and (pointer:coarse){
+  button,[role="button"],.photo-pick,.settings-group>summary,.journal-entry>summary{min-height:44px}
+  .cogb,.cbtn{min-width:44px;min-height:44px}
+  .mk{min-width:44px;min-height:44px}
+  .quest-filter-row select,.field,input,textarea,select{font-size:16px}
+  .quest-filter-row select{min-height:44px}
+  .obj input[type="checkbox"]{width:20px;height:20px;flex:none}
+  .map .pin{outline:none}
+  .map .pin:focus-visible{filter:drop-shadow(0 0 4px var(--gold))}
+}
+@media(max-width:760px){
+  main{padding-left:clamp(12px,4vw,18px);padding-right:clamp(12px,4vw,18px);padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+  nav{min-height:calc(66px + env(safe-area-inset-bottom,0px))}
+  nav button{flex:1;min-width:0;padding:12px 5px;font-size:clamp(.72rem,3vw,.9rem)}
+  .dw.open{height:100dvh;overflow-y:auto;padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
+  .mod,.welcome-layer,.quest-celebration{padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px))}
+  .mp{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 24px);padding:18px 16px}
+  .welcome-panel,.quest-celebration-panel{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 24px);overflow-y:auto}
+  .photo-lightbox{padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+  .toast{max-width:calc(100vw - 24px)}
+}
+@media(max-width:360px){.top h1{font-size:1.5rem}.cmp{gap:7px}.detail{padding:14px 12px}}
+
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div><h1>Wayward</h1><p>A Life Less Ordinary</p></div>
+    <div class="plate" id="plate"></div>
+  </div>
+  <div class="season-landscape" aria-hidden="true">
+<svg viewBox="0 0 920 110" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+<path class="land-hill" d="M0 77 Q120 32 250 69 T505 62 T920 64 V110 H0Z"/>
+<path class="land-hill front" d="M0 91 Q135 65 275 88 T565 84 T920 78 V110 H0Z"/>
+<g class="season-scene spring"><circle class="land-sun" cx="760" cy="29" r="20"/>
+<path class="land-line" d="M110 100V38 M110 61Q89 39 77 44 M110 54Q136 28 151 37 M267 101V50 M267 70Q249 53 235 58 M267 61Q284 41 298 46 M650 102V43 M650 66Q631 43 615 48 M650 56Q667 34 682 39"/>
+<g class="land-ornament"><circle cx="77" cy="44" r="5"/><circle cx="151" cy="37" r="5"/><circle cx="235" cy="58" r="4"/><circle cx="298" cy="46" r="5"/><circle cx="615" cy="48" r="5"/><circle cx="682" cy="39" r="5"/><circle cx="110" cy="37" r="6"/><circle cx="650" cy="42" r="6"/></g></g>
+<g class="season-scene summer"><circle class="land-sun" cx="752" cy="26" r="24"/>
+<path class="land-line" d="M752 0V-4 M752 55V65 M715 26H705 M789 26H801 M727 1L718 -8 M778 50L788 60 M726 51L715 62 M779 1L790 -10 M95 105V38 M95 60Q72 36 55 44 M95 55Q120 28 141 40 M260 105V52 M260 66Q240 47 222 55 M260 60Q282 41 300 50 M638 105V48 M638 62Q615 41 597 50 M638 60Q661 39 679 47"/>
+<g class="land-ornament"><ellipse cx="73" cy="43" rx="24" ry="13"/><ellipse cx="122" cy="37" rx="29" ry="15"/><ellipse cx="96" cy="30" rx="24" ry="14"/><ellipse cx="243" cy="51" rx="22" ry="12"/><ellipse cx="280" cy="47" rx="24" ry="13"/><ellipse cx="261" cy="38" rx="23" ry="12"/><ellipse cx="616" cy="46" rx="24" ry="12"/><ellipse cx="662" cy="43" rx="27" ry="14"/><ellipse cx="638" cy="35" rx="24" ry="13"/></g></g>
+<g class="season-scene autumn"><circle class="land-sun" cx="757" cy="29" r="18"/>
+<path class="land-line" d="M115 105V30 M115 61L76 39 M115 55L147 31 M115 77L158 55 M310 105V44 M310 66L278 49 M310 61L339 41 M632 105V35 M632 58L600 39 M632 53L663 30"/>
+<g class="land-ornament"><path d="M73 35q-15 -9 -12 7q11 12 17 0z M148 25q17 -9 15 8q-11 11 -17 0z M162 51q17 -5 12 10q-11 9 -16 -2z M274 45q-13 -8 -11 6q9 11 15 0z M342 37q14 -8 13 7q-10 9 -16 0z M598 35q-15 -7 -12 8q10 9 16 -1z M666 25q15 -7 13 8q-10 10 -16 0z M203 82l8 -5 -2 10z M470 67l8 -6 -2 11z M795 79l8 -6 -2 11z"/></g></g>
+<g class="season-scene winter"><circle class="land-sun" cx="754" cy="26" r="17"/>
+<path class="land-line" d="M110 104V34 M110 60L76 40 M110 54L139 30 M110 76L146 57 M255 105V47 M255 72L225 52 M255 65L285 45 M640 105V35 M640 63L608 42 M640 57L669 36 M110 44L97 27 M139 30L145 17 M640 46L625 26 M669 36L675 22"/>
+<g class="land-ornament"><circle cx="48" cy="34" r="2"/><circle cx="190" cy="18" r="2"/><circle cx="337" cy="42" r="2"/><circle cx="475" cy="25" r="2"/><circle cx="560" cy="53" r="2"/><circle cx="715" cy="67" r="2"/><circle cx="827" cy="23" r="2"/><circle cx="878" cy="54" r="2"/></g>
+<path class="land-line" d="M0 96Q130 81 255 94T530 93T920 89"/></g>
+</svg></div>
+  <div id="compass"></div>
+  <nav id="nav"></nav>
+  <div id="app"></div>
+</main>
+<div id="welcome-root"></div>
+<div id="modal"></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+const DIR=["N","NE","E","SE","S","SW","W","NW"];
+const SK={
+  vigour:{n:"Vigour",d:"Body and the outdoors"},
+  lore:{n:"Lore",d:"Local history and learning"},
+  craft:{n:"Craft",d:"Getting things done"},
+  spirit:{n:"Spirit",d:"Calm and reflection"},
+  fellowship:{n:"Fellowship",d:"Time with other people"}
+};
+const RANKS=["Novice","Apprentice","Adept","Expert","Master"];
+const TRAIN="Trains run from Port Talbot Parkway; check times before you set out.";
+const Q=[
+{id:"shore",t:"The Long Shore",sk:"vigour",place:"Aberavon Beach",b:215,mi:1,diff:"Easy",xp:30,
+ story:"The bay is on your doorstep, and a sea wind is the cheapest tonic there is. Walk the whole prom and let the day catch up with you.",
+ steps:["Walk the full length of the promenade and back","Keep your phone in your pocket for the whole walk","Stop once and look out across the bay towards Mumbles"],
+ tip:"Wrap up. The wind off the bay is sharper than it looks from the window."},
+{id:"deer",t:"The Deer Watch",sk:"spirit",place:"Margam Country Park",b:115,mi:3,diff:"Easy",xp:40,
+ story:"Margam’s parkland has a castle, an orangery and a herd of fallow deer. Go and be still among them for a while.",
+ steps:["Walk to the deer park and find the herd","Sit for ten quiet minutes, phone away","Note three things you saw, heard or smelled"],
+ tip:"Check the park’s opening times and any parking charges before you go."},
+{id:"dunes",t:"The Town Beneath the Sand",sk:"lore",place:"Kenfig Nature Reserve",b:135,mi:7,diff:"Moderate",xp:50,
+ story:"A medieval town and its castle were slowly swallowed by the dunes at Kenfig. Walk the reserve and read the land.",
+ steps:["Walk out to Kenfig Pool","Find out what became of the old town of Kenfig","Spot one plant or bird you can name"],
+ tip:"Dunes are slow going. Wear boots that you don’t mind getting sandy."},
+{id:"abbey",t:"Stones of the Abbey",sk:"lore",place:"Neath Abbey",b:310,mi:6,diff:"Easy",xp:40,
+ story:"The ruins of a Cistercian abbey sit among the houses of Neath. Look closely and write down what you find.",
+ steps:["Wander the ruins and pick one spot that draws you","Sketch it or photograph it","Write three observations about it"],
+ tip:"Check opening times before travelling. "+TRAIN},
+{id:"falls",t:"The Falling Water",sk:"vigour",place:"Aberdulais Falls",b:335,mi:9,diff:"Moderate",xp:50,
+ story:"A big waterfall with a long industrial past. Go and feel the cold spray.",
+ steps:["Reach the falls and find a good viewpoint","Learn one thing about the works that used the water","Walk back a different way if you can"],
+ tip:"Check opening times and entry before you go."},
+{id:"forest",t:"Into the Afan Forest",sk:"vigour",place:"Afan Forest Park",b:40,mi:7,diff:"Hard",xp:60,
+ story:"The valley above Port Talbot is full of waymarked trails. Pick one and finish it.",
+ steps:["Choose a waymarked walk that suits your fitness","Complete it without cutting it short","Take one photograph at the highest point you reach"],
+ tip:"Pack water and a layer, and check the weather first."},
+{id:"market",t:"Market Day",sk:"fellowship",place:"Swansea Market",b:285,mi:9,diff:"Easy",xp:40,
+ story:"A covered market full of Welsh food and talkative stallholders.",
+ steps:["Visit a stall you haven’t tried before","Buy something local to eat","Ask the stallholder what they recommend"],
+ tip:TRAIN},
+{id:"museum",t:"The Harbour of Words",sk:"lore",place:"Swansea Marina",b:290,mi:9,diff:"Easy",xp:40,
+ story:"The Maritime Quarter holds a museum about Welsh industry and people. Choose one exhibit and make it yours.",
+ steps:["Walk the marina to the National Waterfront Museum","Choose a single exhibit that interests you","Write about 200 words on why it caught your eye"],
+ tip:"Check museum opening times. "+TRAIN},
+{id:"park",t:"The Open-Air Study",sk:"craft",place:"Singleton Park",b:280,mi:11,diff:"Moderate",xp:35,
+ story:"Take your work out of the house. Parks and gardens make a fine desk.",
+ steps:["Pick one project or task you’ve been avoiding","Work on it outdoors for 90 focused minutes","Write down what you finished"],
+ tip:"Bring a notebook as well as a device in case the weather turns."},
+{id:"pier",t:"The Pier at Dusk",sk:"spirit",place:"Mumbles",b:255,mi:14,diff:"Moderate",xp:50,
+ story:"Walk the pier at the end of the bay and watch the light change over the water.",
+ steps:["Walk out along Mumbles Pier","Stay until the light begins to change","Look at the castle ruins at Oystermouth if time allows"],
+ tip:"Go in daylight and check the buses or parking beforehand."},
+{id:"worm",t:"The Worm’s Head Crossing",sk:"vigour",place:"Rhossili, Gower",b:250,mi:25,diff:"Hard",xp:100,
+ story:"A tidal causeway leads to a rocky headland at the end of Gower. This is the grandest quest on the map.",
+ steps:["Check the official tide times for the crossing","Walk out only within the safe window","Turn back in plenty of time"],
+ tip:"The causeway floods. Follow the National Trust’s published times and warnings, and don’t take chances with the tide."},
+{id:"hearth",t:"Clear the Hearth",sk:"craft",place:"At home",b:null,mi:0,diff:"Easy",xp:20,
+ story:"A calm room makes for a clearer head. Pick one corner and put it right.",
+ steps:["Choose one surface or room","Set a timer for 20 minutes","Stop when it rings, whatever the state"],
+ tip:"Music helps."},
+{id:"letter",t:"A Letter to a Distant Friend",sk:"fellowship",place:"At home",b:null,mi:0,diff:"Easy",xp:25,
+ story:"Someone out there would be glad to hear from you.",
+ steps:["Pick someone you haven’t spoken to in over a month","Send them a message","Ask them one real question"],
+ tip:"Keep it short. It’s the reaching out that counts."},
+{id:"fire",t:"A Friend’s Fire",sk:"fellowship",place:"Anywhere on the map",b:null,mi:0,diff:"Moderate",xp:45,
+ story:"Roads are better with company. Invite someone along on another quest.",
+ steps:["Choose a quest from the map","Invite a friend or family member to join you","Do the quest together"],
+ tip:"Pick a date before you ask. A date makes it a plan."},
+{id:"dawn",t:"The Dawn Page",sk:"spirit",place:"At home",b:null,mi:0,diff:"Easy",xp:20,
+ story:"Start the day by putting a few lines on paper.",
+ steps:["Write five lines before looking at your phone","Include one thing you’re looking forward to","Add one small thing you could do today"],
+ tip:"Keep the notebook by your bed."}
+];
+const HOME=[51.590,-3.795];
+const COAST=[[51.46,-4.36],[51.569,-4.36],[51.568,-4.335],[51.553,-4.27],[51.539,-4.21],[51.553,-4.175],[51.56,-4.14],[51.557,-4.1],[51.557,-4.064],[51.567,-4.037],[51.568,-4.0],[51.563,-3.981],[51.574,-3.972],[51.588,-3.98],[51.605,-3.965],[51.612,-3.933],[51.617,-3.9],[51.618,-3.865],[51.604,-3.835],[51.59,-3.815],[51.575,-3.795],[51.555,-3.772],[51.525,-3.748],[51.495,-3.718],[51.476,-3.7],[51.46,-3.66]];
+Q.push(
+{id:"sunset",t:"Sunset Over the Bay",sk:"spirit",place:"Aberavon Prom",diff:"Easy",xp:30,story:"The bay faces south-west, so the sun sets over the water. Be there for it.",steps:["Look up today’s sunset time","Be on the prom ten minutes before","Watch until the light is gone"],tip:"In winter the sun sets by about four, so go early and wrap up warm."},
+{id:"gnoll",t:"The Gnoll Water Gardens",sk:"vigour",place:"Gnoll Country Park, Neath",diff:"Moderate",xp:45,story:"A country park on the edge of Neath with ponds and old water gardens.",steps:["Walk the loop around the ponds","Find the old water gardens","Stay out for at least an hour"],tip:"Check opening times and parking."},
+{id:"dylan",t:"The Ugly, Lovely Town",sk:"lore",place:"Dylan Thomas Centre, Swansea",diff:"Easy",xp:40,story:"Swansea’s most famous writer had a famous phrase for his home town. See whether you agree.",steps:["Visit the Dylan Thomas Centre by the marina","Read one poem or story by him","Decide if his description still fits"],tip:"Check opening times. "+TRAIN},
+{id:"clyne",t:"Clyne in Bloom",sk:"spirit",place:"Clyne Gardens, Swansea",diff:"Easy",xp:35,story:"A woodland garden known for its rhododendrons and azaleas.",steps:["Wander the garden paths","Sit somewhere you can’t see a road","Name one plant using a label or an app"],tip:"Colours peak in spring, but every season has its charm."},
+{id:"cliffs",t:"Three Cliffs and the Castle",sk:"vigour",place:"Three Cliffs Bay, Gower",diff:"Hard",xp:80,story:"Dunes, a tidal river and a clifftop ruin make this one of Gower’s finest walks.",steps:["Walk down to the bay","Follow the path up to the ruins of Pennard Castle","Return well before dusk"],tip:"Check tide times, wear sturdy shoes and respect the tides."},
+{id:"light",t:"The Light at the Point",sk:"vigour",place:"Porthcawl Point",diff:"Moderate",xp:45,story:"A lighthouse at the end of Porthcawl’s seafront looks back across the bay.",steps:["Walk the seafront to the lighthouse","Look back across the water towards Aberavon","Treat yourself to something warm"],tip:"Check buses or parking in advance."},
+{id:"hood",t:"The Neighbours of Harvey Crescent",sk:"fellowship",place:"Harvey Crescent",diff:"Easy",xp:30,story:"The best quest board is the street you live on.",steps:["Say hello to a neighbour you don’t know well","Learn their name","Ask them one question about the area"],tip:"A smile first makes everything easier."},
+{id:"steps",t:"Ten Thousand Steps",sk:"vigour",place:"Around Aberavon",diff:"Moderate",xp:35,story:"Plan a loop from your door and keep walking until the counter agrees.",steps:["Plan a loop or two from home","Walk until you reach 10,000 steps","Notice one thing you’ve never seen before"],tip:"Split it across the day if you need to."},
+{id:"lib",t:"Library Expedition",sk:"lore",place:"Your nearest library",diff:"Easy",xp:30,story:"Libraries hold more than books, and a card costs nothing.",steps:["Visit a library in person","Borrow a book from a section you never browse","Read the first chapter that day"],tip:"Many libraries also run free events and have quiet places to work."},
+{id:"cawl",t:"A Pot of Cawl",sk:"craft",place:"At home",diff:"Moderate",xp:40,story:"Cawl is Wales’s great winter stew. Make it from scratch.",steps:["Choose a recipe and shop for it","Cook it from start to finish","Share a bowl or freeze portions"],tip:"It tastes even better the next day."},
+{id:"welsh",t:"Ten Words in Welsh",sk:"lore",place:"At home",diff:"Easy",xp:25,story:"You’ll see Welsh on every road sign. Learn a handful of words.",steps:["Learn ten words or phrases","Use one in a message or conversation","Spot three of them on signs"],tip:"Free courses and apps exist; pick whichever suits you."},
+{id:"purse",t:"Tidy the Purse",sk:"craft",place:"At home",diff:"Moderate",xp:40,story:"Spend half an hour looking at where the month went.",steps:["Review last month’s spending","Cancel one thing you don’t use","Set one small goal for next month"],tip:"Be curious, not harsh with yourself."},
+{id:"dark",t:"An Evening Without Screens",sk:"spirit",place:"At home",diff:"Moderate",xp:35,story:"Put the devices away and do something with your hands.",steps:["Choose a start time and put devices away","Read, draw, cook or make something","Stay offline until bedtime"],tip:"Tell someone, so you stick to it."}
+);
+const LL={shore:[51.5865,-3.8075],deer:[51.563,-3.723],dunes:[51.515,-3.725],abbey:[51.642,-3.832],falls:[51.683,-3.817],forest:[51.625,-3.71],market:[51.6197,-3.94],museum:[51.615,-3.937],park:[51.607,-3.981],pier:[51.568,-3.9825],worm:[51.568,-4.315],sunset:[51.5835,-3.803],gnoll:[51.656,-3.787],dylan:[51.6165,-3.9345],clyne:[51.5845,-4.0095],cliffs:[51.563,-4.1],light:[51.4778,-3.7045],hood:[51.5912,-3.7935]};
+const rad=Math.PI/180;
+function geo(p){const dy=(p[0]-HOME[0])*69,dx=(p[1]-HOME[1])*69*Math.cos(HOME[0]*rad);return{mi:Math.hypot(dx,dy),b:((Math.atan2(dx,dy)/rad)+360)%360}}
+Q.forEach(q=>{q.ll=LL[q.id]||null;if(q.ll){const g=geo(q.ll);q.mi=Math.round(g.mi*10)/10;q.b=g.mi<.3?null:g.b}else{q.b=null;q.mi=0}});
+const HAD_LEDGER_ON_LOAD=(()=>{try{return localStorage.getItem("wl-v1")!==null}catch(e){return false}})();
+let S={done:{},perks:{}};
+try{const r=localStorage.getItem("wl-v1");if(r)S=JSON.parse(r)}catch(e){}
+if(!S||typeof S!=='object'||Array.isArray(S))S={};
+const validDict=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
+S.done=validDict(S.done);S.perks=validDict(S.perks);S.rep=validDict(S.rep);S.rlog=Array.isArray(S.rlog)?S.rlog.filter(e=>e&&typeof e==='object'&&SK[e.sk]&&Number.isFinite(e.t)&&Number.isFinite(e.x)):[];S.seen=validDict(S.seen);S.cool=validDict(S.cool);S.achievements=validDict(S.achievements);S.equippedTitle=typeof S.equippedTitle==='string'?S.equippedTitle:'';
+const dstr=()=>new Date().toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
+const vis=q=>(!q.req||!!S.done[q.req])&&(!q.cond||q.cond());
+const ICON={walk:`<circle cx="8" cy="3" r="1.8"/><path d="M8 5.5V10M8 7L5.5 9M8 7L10.5 8.5M8 10L6 14M8 10L10.5 14"/>`,car:`<path d="M2 10L3.5 6H12.5L14 10V12.5H2ZM3 10H13"/><circle cx="5" cy="12.5" r="1.3"/><circle cx="11" cy="12.5" r="1.3"/>`};
+const ico=k=>`<svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">${ICON[k]}</svg>`;
+function trip(q){const west=q.ll&&q.ll[1]<-3.85&&q.ll[0]<51.64,road=q.mi*1.3+(west?3.5:0);if(road<=2.5)return{icon:"walk",m:Math.max(5,Math.round(road*20/5)*5)};const sp=road<=5?22:road<=20?27:30,m=road/sp*60+(q.ll&&q.ll[1]<-3.9?6:0);return{icon:"car",m:Math.max(10,Math.round(m/5)*5)}}
+const tdesc=t=>`${ico(t.icon)} About ${t.m} min ${t.icon==="car"?"by car, in usual traffic":"on foot"}`;
+const CALL={vigour:"The road calls to those of strong heart and steady stride.",lore:"Old stones remember, and they answer those who seek.",craft:"What is built by patient hands endures.",spirit:"In stillness, the weary mind is mended.",fellowship:"No hearth burns bright for long without company."};
+function loc(q){if(q.ll){const g=geo(q.ll);q.mi=Math.round(g.mi*10)/10;q.b=g.mi<.3?null:g.b}else{q.b=null;q.mi=0}}
+Q.push(
+{id:"stones",req:"deer",t:"The Abbey Stones",sk:"lore",place:"Margam Abbey Church",ll:[51.566,-3.727],diff:"Easy",xp:40,story:"Beside the deer park lies an old abbey church and a collection of carved early Christian stones.",steps:["Visit the old abbey church beside the park","Find the collection of carved stones","Choose one carving and work out what it might show"],tip:"Check opening times; some sites close in winter."},
+{id:"sker",req:"dunes",t:"The Coast Path to Sker",sk:"vigour",place:"Sker Point",ll:[51.489,-3.709],diff:"Moderate",xp:50,story:"Beyond Kenfig the coast path runs south towards a rocky stretch of shore.",steps:["Follow the coast path south from Kenfig","Reach Sker Point and look for the rock formations","Walk back along the beach if the tide allows"],tip:"Check tide times and path conditions before setting out."},
+{id:"cake",req:"market",t:"The Welsh Cake Challenge",sk:"craft",place:"At home",diff:"Moderate",xp:40,story:"You’ve met the market’s treats. Now make your own.",steps:["Find a Welsh cake recipe","Bake a batch on a griddle or heavy pan","Give some away"],tip:"Don’t press them thin; they should stay soft."},
+{id:"miners",req:"forest",t:"Black Gold of the Valley",sk:"lore",place:"Afan Valley",ll:[51.631,-3.702],diff:"Moderate",xp:45,story:"The forest hides a coal-mining past. Go and find traces of it.",steps:["Read about the valley’s mining history","Look for one sign, trail marker or relic of it","Tell someone what you learned"],tip:"Check what’s open before you go."},
+{id:"party",req:"hood",t:"The Street Gathering",sk:"fellowship",place:"Harvey Crescent",ll:[51.5908,-3.7945],diff:"Hard",xp:70,story:"You know a few names now. Bring people together.",steps:["Pick a date for a small get-together (tea and cake counts)","Invite at least three neighbours","Host it for an hour"],tip:"Keep it simple; the point is to talk."},
+{id:"voice",req:"letter",t:"Hear Their Voice",sk:"fellowship",place:"At home",diff:"Easy",xp:30,story:"A message is good. A call is better.",steps:["Call the friend you wrote to, or another","Talk for at least ten minutes","Make a plan to meet up"],tip:"Pick a time when neither of you is rushing."},
+{id:"book",req:"lib",t:"The Reading Fire",sk:"lore",place:"At home",diff:"Moderate",xp:35,story:"Your borrowed book is waiting.",steps:["Set aside an hour with the book","Read without your phone nearby","Note one idea worth keeping"],tip:"A hot drink helps."},
+{id:"room",req:"hearth",t:"The Second Room",sk:"craft",place:"At home",diff:"Moderate",xp:35,story:"The first corner is clear. Take on another.",steps:["Choose a second room or area","Clear it for 30 minutes","Reward yourself with a hot drink"],tip:"Stop when the timer ends."}
+);
+Q.slice(-8).forEach(loc);
+const AREAS=[{n:"Aberavon",ll:[51.5895,-3.7885]},{n:"Port Talbot",ll:[51.5925,-3.779]},{n:"Neath",ll:[51.659,-3.806]},{n:"central Swansea",ll:[51.6205,-3.9435]},{n:"Mumbles",ll:[51.569,-3.981]},{n:"Porthcawl",ll:[51.48,-3.699]}];
+const pick=(a,n,s)=>a[(n*s+Math.floor(n/a.length))%a.length];
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const tc=s=>s.split(' ').map((w,i)=>(i&&['of','in','the','and','a','at','to','or','on','for'].indexOf(w)>=0)?w:w.split('-').map(x=>x?x[0].toUpperCase()+x.slice(1):x).join('-')).join(' ');
+const encFmt=e=>{const h=e.t.split(':')[0],r=e.t.slice(h.length+1).trim();return '<b>'+esc(tc(h))+'.</b> '+esc(cap(r))};
+const VEN=["pub","café","tea room","coffee shop","bar","bakery café"],WAY=["street","footpath","back lane","seafront stretch","park path","riverside path"],SHOP=["charity shop","independent shop","bookshop","museum","market stall","church or chapel"],CR=["a recipe you’ve never cooked","a short drawing","a few lines of a new language","a small repair","a tune on an instrument","a handwritten letter"],STILL=["a silent walk","breathing exercises by a window","sketching the sky","a slow cup of tea with no screen","stretching to music","journalling by hand"];
+// Curated local destination deck. Coordinates are approximate arrival points; venue
+// addresses (not these coordinates) are used for external directions. The broader
+// verification radius reflects approximate mapped positions, not proof of entry.
+const DESTINATIONS=[
+// Port Talbot / Aberavon
+["tavern","pt","Afan Ales & Fine Wines","24 Station Road, Port Talbot SA13 1JB",51.5940,-3.7810],
+["tavern","pt","The Brit","London Row, Cwmafan SA12 9AH",51.626,-3.763],
+["tavern","pt","The Twelve Knights","Margam Road, Port Talbot SA13 2DB",51.567,-3.754],
+["cafe","pt","Portablo Coffi","Aberafan Shopping Centre, Port Talbot SA13 1PB",51.595,-3.782],
+["cafe","pt","Glan Afan Coffee Co","56 Station Road, Port Talbot SA13 1LY",51.595,-3.781],
+["cafe","pt","Selections Coffee Shop","85 Station Road, Port Talbot SA13 1NR",51.594,-3.781],
+["cafe","pt","Remos","Princess Margaret Way, Aberavon SA12 6QW",51.587,-3.803],
+["cafe","pt","TwoCann at St Paul's Centre","Gerald Street, Aberavon SA12 6DQ",51.588,-3.795],
+["pages","pt","Port Talbot Library","Port Talbot Library, Port Talbot SA13 1PJ",51.594,-3.781],
+["market","pt","Aberafan Shopping Centre","Aberafan Shopping Centre, Port Talbot SA13 1PB",51.595,-3.782],
+["market","pt","Afan Ales & Fine Wines","24 Station Road, Port Talbot SA13 1JB",51.594,-3.781],
+["heritage","pt","Margam Abbey Church","Margam Country Park, Port Talbot SA13 2TJ",51.566,-3.727],
+["heritage","pt","The New Plaza","Talbot Road, Port Talbot SA13 1DH",51.593,-3.779],
+["heritage","pt","Richard Burton Childhood Trail","Port Talbot town centre, SA13",51.593,-3.780],
+["table","pt","Remos","Princess Margaret Way, Aberavon SA12 6QW",51.587,-3.803],
+["table","pt","The Brit","London Row, Cwmafan SA12 9AH",51.626,-3.763],
+["wild","pt","Aberavon Promenade","Princess Margaret Way, Aberavon SA12 6QW",51.585,-3.800],
+["wild","pt","Margam Country Park","Margam Country Park, Port Talbot SA13 2TJ",51.565,-3.727],
+["wild","pt","Afan Forest Park","Afan Forest Park Visitor Centre, Cynonville SA13 3HG",51.630,-3.700],
+["wild","pt","Kenfig National Nature Reserve","Kenfig Nature Reserve, Bridgend CF33 4PT",51.528,-3.727],
+// Swansea
+["tavern","sw","No Sign Bar","56 Wind Street, Swansea SA1 1EG",51.620,-3.939],
+["tavern","sw","The Queens Hotel","Gloucester Place, Swansea SA1 1TY",51.618,-3.935],
+["tavern","sw","The Uplands Tavern","42 Uplands Crescent, Swansea SA2 0PG",51.619,-3.969],
+["cafe","sw","Waterstones Café","17 Whitewalls, Swansea SA1 3AG",51.619,-3.944],
+["cafe","sw","Zinco Lounge","24 Princess Way, Swansea SA1 5HE",51.619,-3.943],
+["cafe","sw","The Kardomah","Portland Street, Swansea SA1 3DH",51.618,-3.944],
+["pages","sw","Waterstones Swansea","17 Whitewalls, Swansea SA1 3AG",51.619,-3.944],
+["pages","sw","Swansea Central Library","Oystermouth Road, Swansea SA1 3SN",51.613,-3.944],
+["pages","sw","Dylan Thomas Centre","Somerset Place, Swansea SA1 1RR",51.6165,-3.9345],
+["market","sw","Swansea Indoor Market","Whitewalls, Swansea SA1 3PQ",51.619,-3.943],
+["market","sw","Oxford Street Independent Shops","Oxford Street, Swansea SA1",51.618,-3.947],
+["market","sw","Uplands Independent Shops","Uplands Crescent, Swansea SA2",51.619,-3.969],
+["heritage","sw","National Waterfront Museum","Oystermouth Road, Maritime Quarter SA1 3RD",51.615,-3.937],
+["heritage","sw","Swansea Castle","Castle Square, Swansea SA1 1JQ",51.621,-3.941],
+["heritage","sw","Dylan Thomas Centre","Somerset Place, Swansea SA1 1RR",51.6165,-3.9345],
+["table","sw","Swansea Indoor Market Food Stalls","Whitewalls, Swansea SA1 3PQ",51.619,-3.943],
+["table","sw","Zinco Lounge","24 Princess Way, Swansea SA1 5HE",51.619,-3.943],
+["table","sw","No Sign Bar","56 Wind Street, Swansea SA1 1EG",51.620,-3.939],
+["wild","sw","Clyne Gardens","Mayals Road, Swansea SA3 5BW",51.5845,-4.0095],
+["wild","sw","Singleton Park","Mumbles Road, Swansea SA2 8PY",51.605,-3.977],
+["wild","sw","Swansea Bay Promenade","Oystermouth Road, Swansea SA1",51.612,-3.946],
+["wild","sw","Mumbles Promenade","Mumbles Road, Swansea SA3",51.574,-3.981],
+// Porthcawl
+["tavern","pc","Rose & Crown","Heol-y-Capel, Nottage CF36 3ST",51.484,-3.704],
+["tavern","pc","The Jolly Sailor","1 Church Street, Newton CF36 5PD",51.475,-3.674],
+["tavern","pc","Royal Oak","9 South Road, Porthcawl CF36 3DH",51.479,-3.706],
+["tavern","pc","The Hi Tide","Mackworth Road, Porthcawl CF36 5BT",51.474,-3.693],
+["cafe","pc","Corner Coffee","Jennings Building, Eastern Promenade CF36 3YR",51.477,-3.703],
+["cafe","pc","Grow & Grind","Mackworth Road, Porthcawl CF36 5BT",51.474,-3.693],
+["cafe","pc","The Pantri Box","Harlequin Building, Dock Street CF36 3BL",51.477,-3.705],
+["pages","pc","Porthcawl Library","Church Place, Porthcawl CF36 3AG",51.479,-3.706],
+["market","pc","John Street Independent Shops","John Street, Porthcawl CF36",51.479,-3.705],
+["market","pc","The Pantri Box","Harlequin Building, Dock Street CF36 3BL",51.477,-3.705],
+["heritage","pc","Jennings Building","Eastern Promenade, Porthcawl CF36 3YR",51.477,-3.703],
+["heritage","pc","Porthcawl Lighthouse","Porthcawl Harbour, CF36 3YR",51.4778,-3.7045],
+["heritage","pc","Newton Village","Church Street, Newton, Porthcawl CF36 5PD",51.475,-3.674],
+["table","pc","Asiad","33 Esplanade, Porthcawl CF36 3YR",51.478,-3.705],
+["table","pc","Rose & Crown","Heol-y-Capel, Nottage CF36 3ST",51.484,-3.704],
+["table","pc","Corner Coffee","Jennings Building, Eastern Promenade CF36 3YR",51.477,-3.703],
+["wild","pc","Rest Bay","Rest Bay, Porthcawl CF36 3UP",51.484,-3.725],
+["wild","pc","Porthcawl Promenade","Esplanade, Porthcawl CF36 3YR",51.478,-3.705],
+["wild","pc","Newton Beach","Newton Beach, Porthcawl CF36 5",51.468,-3.676]
+].map(([type,hub,name,address,lat,lon])=>({type,hub,name,address,ll:[lat,lon],id:(type+'-'+hub+'-'+name).toLowerCase().replace(/[^a-z0-9]+/g,'-')}));
+const DEST_HUBS={all:'All three regions',pt:'Port Talbot & Aberavon',sw:'Swansea',pc:'Porthcawl'};
+const DEST_TYPES={tavern:['The Wanderer’s Tavern','fellowship',35,'Visit the chosen gathering place and take in its atmosphere.'],cafe:['The Coffee Trail','fellowship',30,'Discover a café and enjoy a moment away from the usual routine.'],pages:['The Forgotten Pages','lore',35,'Visit a place of books and find a new story or interesting fact.'],market:['The Market Wanderer','lore',35,'Explore a local market or shopping street and discover something unfamiliar.'],heritage:['The Heritage Trail','lore',40,'Visit a landmark and discover something about its past.'],table:['The Hidden Table','fellowship',40,'Visit a food destination and explore its surroundings; buying something is optional.'],wild:['The Wild Path','vigour',40,'Explore a named park, trail or stretch of coast at your own pace.']};
+const DEST_QUEST_IDS={tavern:'rinn',cafe:'rcafe',pages:'rpages',market:'rshop',heritage:'rheritage',table:'rtable',wild:'rfoot'};
+const DEST_BY_ID=new Map(DESTINATIONS.map(d=>[d.id,d]));
+// Persist the drawn card in the existing progress object, so refreshes never reroll it.
+S.destDraws=validDict(S.destDraws);S.destHistory=validDict(S.destHistory);S.destHub=['all','pt','sw','pc'].includes(S.destHub)?S.destHub:'all';
+function destCandidates(type){return DESTINATIONS.filter(d=>d.type===type&&(S.destHub==='all'||d.hub===S.destHub))}
+function drawDestination(type,force=false){
+ const pool=destCandidates(type);if(!pool.length)return null;
+ const old=S.destDraws[type];if(!force&&old&&pool.some(d=>d.id===old))return DEST_BY_ID.get(old);
+ const history=Array.isArray(S.destHistory[type])?S.destHistory[type]:[];
+ const recent=history.slice(-Math.min(5,Math.max(1,pool.length-1)));
+ const eligible=pool.filter(d=>d.id!==old&&!recent.includes(d.id));
+ const fallback=pool.filter(d=>d.id!==old);
+ const choices=eligible.length?eligible:fallback.length?fallback:pool;
+ const chosen=choices[Math.floor(Math.random()*choices.length)];
+ S.destDraws[type]=chosen.id;S.destHistory[type]=[...history,chosen.id].slice(-20);return chosen;
+}
+function destinationQuest(q){return q&&q.destType?DEST_BY_ID.get(S.destDraws[q.destType])||null:null}
+// Search for the named place, not its approximate GPS arrival point.
+// A verified Google Place ID may be supplied on an entry in future.
+function mapsPlaceUrl(d){
+ const query=[d.name,d.address,'Wales','United Kingdom'].filter(Boolean).join(', ');
+ return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(query)+(d.placeId?'&query_place_id='+encodeURIComponent(d.placeId):'');
+}
+function mapsCoordinatesUrl(ll){return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(ll[0]+','+ll[1]);}
+function destinationPanel(q){if(!q.destType)return '';
+ const d=destinationQuest(q),counts=destCandidates(q.destType).length;
+ return `<div class="destination-panel"><div class="destination-caption">✧ Destination drawn</div><strong>${d?esc(d.name):'No destinations available'}</strong>${d?`<div class="tip">${esc(DEST_HUBS[d.hub])} · ${esc(d.address)}</div>`:''}<div class="destination-actions"><label for="destination-hub">Adventure region</label><select id="destination-hub" aria-label="Adventure region">${Object.entries(DEST_HUBS).map(([k,v])=>`<option value="${k}" ${S.destHub===k?'selected':''}>${esc(v)}</option>`).join('')}</select><button class="lnk" data-dest-reroll="${q.destType}" ${counts<2?'disabled':''}>↻ Draw another</button>${d?`<a class="quest-navigate" href="${mapsPlaceUrl(d)}" target="_blank" rel="noopener noreferrer" aria-label="View ${esc(d.name)} on Google Maps">↗ View on Maps</a>`:''}</div><p class="tip">${counts} possible destinations in this region · Draws avoid recent repeats. Check opening times before setting off. GPS arrival points are approximate; Google Maps searches by venue name and address.</p></div>`;
+}
+Q.push(
+...Object.entries(DEST_TYPES).map(([type,[t,sk,xp,story]])=>({id:DEST_QUEST_IDS[type],rep:1,destType:type,sk,diff:'Easy',xp,gen:()=>{const d=drawDestination(type);return {t,place:d?d.name:'Destination unavailable',ll:d?d.ll:null,story,steps:['Travel to the named destination','Spend time exploring the place or its surroundings','Record one thing you noticed in your Chronicle'],tip:'Check opening times, access and any costs before travelling. No purchase is required.'}}})),
+{id:"rskill",rep:1,sk:"craft",place:"At home",ll:null,diff:"Easy",xp:30,gen:n=>({t:"A Half-Hour of Craft",place:"At home",ll:null,story:"A little practice keeps the hands sharp.",steps:[`Choose ${pick(CR,n,1)}`,"Spend thirty focused minutes on it","Show or tell someone about it"],tip:"Done is better than perfect."})},
+{id:"rstill",rep:1,sk:"spirit",diff:"Easy",xp:25,gen:n=>({t:"A Quiet Hour",place:"At home",ll:null,story:"Quiet is a skill, and it improves with practice.",steps:[`Spend twenty minutes on ${pick(STILL,n,1)}`,"Keep your phone out of reach","Write one line about how you feel afterwards"],tip:"Start small and build up."})}
+);
+function regen(q){Object.assign(q,q.gen(S.rep[q.id]||0));loc(q)}
+Q.forEach(q=>q.rep&&regen(q));
+const ENC=[
+{t:"A stranger’s smile: say good morning to one person you pass.",sk:"fellowship",x:15},
+{t:"Something blue: photograph the bluest thing you can see.",sk:"spirit",x:15},
+{t:"The local tongue: find a Welsh word on a sign and learn its meaning.",sk:"lore",x:20},
+{t:"One quiet minute: close your eyes and name five sounds you hear.",sk:"spirit",x:15},
+{t:"The long way back: return by a different route.",sk:"vigour",x:20},
+{t:"The recommendation: ask someone local for their favourite nearby spot.",sk:"fellowship",x:25},
+{t:"A small mess: pick up five pieces of litter and bin them.",sk:"craft",x:20},
+{t:"Old stones: find the oldest thing nearby and guess its age.",sk:"lore",x:20}
+];
+function encounter(q){if(!S.enc&&q.ll&&Math.random()<.35){S.enc={i:Math.floor(Math.random()*ENC.length),at:q.place};save()}}
+const extra=q=>{const nr=Q.filter(x=>(x.rum||(x.cond&&!x.win))&&vis(x)&&!S.seen[x.id]);nr.forEach(x=>S.seen[x.id]=1);const u=[...Q.filter(x=>x.req===q.id&&!x.rum),...nr];return u.length?` New quest${u.length>1?"s":""} unlocked: ${u.map(x=>esc(x.t)).join(", ")}.`:""};
+const SUNLL=[51.59,-3.80];
+function sunInfo(off){
+ const ymd=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(Date.now()+(off||0)*864e5));
+ const J=Date.parse(ymd+'T12:00:00Z')/864e5+2440587.5,r=Math.PI/180;
+ const n=Math.ceil(J-2451545+0.0008),Js=n+SUNLL[1]/360;
+ const M=(357.5291+0.98560028*Js)%360;
+ const C=1.9148*Math.sin(M*r)+0.02*Math.sin(2*M*r)+0.0003*Math.sin(3*M*r);
+ const L=(M+C+180+102.9372)%360;
+ const Jt=2451545+Js+0.0053*Math.sin(M*r)-0.0069*Math.sin(2*L*r);
+ const dec=Math.asin(Math.sin(L*r)*Math.sin(23.44*r));
+ const w=Math.acos((Math.sin(-0.833*r)-Math.sin(SUNLL[0]*r)*Math.sin(dec))/(Math.cos(SUNLL[0]*r)*Math.cos(dec)));
+ const d=j=>new Date((j-2440587.5)*864e5);
+ return{rise:d(Jt-w/(2*Math.PI)),set:d(Jt+w/(2*Math.PI))};
+}
+const tm=d=>d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'});
+const dur=ms=>{const m=Math.max(0,Math.round(ms/6e4));return Math.floor(m/60)+'h '+(m%60)+'m'};
+let SKY=null;try{SKY=JSON.parse(localStorage.getItem('wl-sky'))}catch(e){}
+let TIDE=null;try{TIDE=JSON.parse(localStorage.getItem('wl-tides'))}catch(e){}
+let tideBusy=false,tideError='';
+const getSky=()=>SKY&&Date.now()-SKY.t<216e5?SKY:null;
+function skyState(){const sn=sunInfo(),n=Date.now(),k=getSky(),w=k&&k.w,a=[];if(n<sn.rise||n>sn.set)a.push('night');else if(n-sn.rise<54e5||sn.set-n<54e5)a.push('dusk');if(w){a.push(w.cond);if(w.wind>=20)a.push('wind');if(w.temp<=5)a.push('cold')}return a}
+ENC.push(
+{t:'Rain on the roof: stand sheltered and listen to the rain for one full minute.',sk:'spirit',x:20,c:'rain'},
+{t:'Puddle-wise: walk a short loop in waterproofs and find the biggest puddle.',sk:'vigour',x:25,c:'rain'},
+{t:'First footprints: step outside and leave a trail in the snow.',sk:'vigour',x:25,c:'snow'},
+{t:'The veiled world: describe the fog in three sentences.',sk:'lore',x:20,c:'fog'},
+{t:'Open sky: step outside and watch the sky for two minutes.',sk:'spirit',x:20,c:'clear'},
+{t:'Wind-wise: face the wind and take ten slow breaths.',sk:'vigour',x:15,c:'wind'},
+{t:'Starlit watch: look up for five minutes and find the brightest light.',sk:'lore',x:20,c:'night'},
+{t:'The hot hearth: make a warm drink for someone else.',sk:'fellowship',x:20,c:'cold'},
+{t:'Golden hour: watch the sky change colour for ten minutes.',sk:'spirit',x:25,c:'dusk'},
+{t:'Thunder on the bay: watch the storm from a safe, sheltered place.',sk:'spirit',x:25,c:'storm'}
+);
+function pickEnc(list){const st=skyState(),ok=ENC.map((e,i)=>i).filter(i=>list?(ENC[i].c&&st.includes(ENC[i].c)):(!ENC[i].c||st.includes(ENC[i].c)));return ok.length?ok[Math.floor(Math.random()*ok.length)]:null}
+function encounter(q){if(!S.enc&&q.ll&&Math.random()<.4){const i=pickEnc();if(i!==null){S.enc={i:i,at:q.place};save()}}}
+function skyEvent(){if(S.enc||Math.random()>.6)return;const i=pickEnc(true);if(i!==null){S.enc={i:i,at:'Aberavon'};save()}}
+async function readSkies(auto){
+ if(!auto)try{localStorage.removeItem('wl-nosky')}catch(e){}
+ if(V.busy)return;
+ V.busy=true;render();
+ try{
+  // Open-Meteo provides live conditions directly; no Claude runtime or API key is needed.
+  const url='https://api.open-meteo.com/v1/forecast?latitude=51.5925&longitude=-3.779&current=temperature_2m,wind_speed_10m,weather_code&temperature_unit=celsius&wind_speed_unit=mph&timezone=Europe%2FLondon';
+  const response=await fetch(url,{headers:{'Accept':'application/json'}});
+  if(!response.ok)throw new Error('Weather service returned '+response.status);
+  const data=await response.json(),c=data&&data.current;
+  if(!c||!Number.isFinite(Number(c.temperature_2m))||!Number.isFinite(Number(c.wind_speed_10m))||!Number.isFinite(Number(c.weather_code)))throw new Error('Weather data was incomplete');
+  const code=Number(c.weather_code);
+  let cond='cloud',desc='Cloud hangs over the bay';
+  if(code===0){cond='clear';desc='Clear skies over the bay'}
+  else if(code===1||code===2||code===3){cond='cloud';desc=code===1?'Mostly clear with some cloud':code===2?'Cloud and sunny intervals':'Overcast skies over the bay'}
+  else if(code===45||code===48){cond='fog';desc='Mist and fog over the land'}
+  else if((code>=51&&code<=67)||(code>=80&&code<=82)){cond='rain';desc='Rain showers across the bay'}
+  else if((code>=71&&code<=77)||code===85||code===86){cond='snow';desc='Snow falling across the land'}
+  else if(code>=95&&code<=99){cond='storm';desc='Thunderstorms over the bay'}
+  else if(code>=56&&code<=57){cond='rain';desc='Freezing drizzle across the bay'}
+  const observed=c.time?new Date(c.time):new Date();
+  const asOf=observed.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'});
+  SKY={...(SKY||{}),t:Date.now(),w:{cond,temp:Number(c.temperature_2m),wind:Number(c.wind_speed_10m),desc,asOf},tide:null};
+  try{localStorage.setItem('wl-sky',JSON.stringify(SKY))}catch(e){}
+  skyEvent();
+ }catch(e){if(!auto)toast('The skies stay veiled','Live weather could not be reached. Check your connection and try again.')}
+ V.busy=false;render();
+ if(!auto)readTides(false);
+}
+// Open Waters predictions are independently refreshed so a tide API failure never affects weather.
+async function readTides(auto){
+ if(tideBusy)return;
+ tideBusy=true;tideError='';render();
+ try{
+  // Use the nearby Mumbles reference station rather than suggesting exact Aberavon readings.
+  const url='https://api.openwaters.io/tides/extremes?latitude=51.5700&longitude=-3.9755&units=meters';
+  const response=await fetch(url,{headers:{'Accept':'application/json'}});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const data=await response.json();
+  if(!Array.isArray(data.extremes)||!data.extremes.length||!data.station)throw new Error('No tide predictions returned');
+  const station=String(data.station.name||'');
+  // Reject an unexpectedly distant reference station to avoid misrepresenting tides.
+  if(!/mumbles/i.test(station))throw new Error('The Mumbles station was not returned');
+  const now=Date.now();
+  const events=data.extremes.map(x=>({time:Date.parse(x.time),level:Number(x.level),type:x.high===true?'high':x.low===true?'low':''}))
+   .filter(x=>Number.isFinite(x.time)&&Number.isFinite(x.level)&&x.type&&x.time>now-15*60000&&x.time<now+8*864e5)
+   .sort((a,b)=>a.time-b.time);
+  if(!events.length)throw new Error('No upcoming high or low tides');
+  TIDE={t:now,station:'Mumbles',datum:String(data.datum||'chart datum'),events,attribution:String(data.station.attribution||'TICON-4 tide harmonics via Open Waters')};
+  try{localStorage.setItem('wl-tides',JSON.stringify(TIDE))}catch(e){}
+ }catch(e){tideError=e&&e.message?e.message:'Unable to retrieve tides';if(!auto)toast('Tides remain veiled',tideError+'. Check official tide tables.')}
+ tideBusy=false;render();
+}
+
+const DUR={Easy:60,Moderate:120,Hard:240};
+function lateq(q){if(!q.ll||q.win||S.done[q.id])return false;const sn=sunInfo();return Date.now()+(trip(q).m*2+(DUR[q.diff]||60))*6e4>sn.set-18e5}
+const dayWarn=q=>lateq(q)?`<p class='tip'>The light may fail you: with the road home, this quest may run past dusk (the sun sets at ${tm(sunInfo().set)}). Set out earlier, or choose a nearer deed.</p>`:'';
+const TQ=new Set(['shore','sunset','dunes','sker','cliffs','worm','light','pier']);
+const tideNote=q=>TQ.has(q.id)?`<p class='tip'>Check local tide times before setting out.</p>`:'';
+function fx(){
+ const sn=sunInfo(),n=Date.now(),k=getSky(),c=k&&k.w?k.w.cond:'',night=n<sn.rise||n>sn.set;
+ let o='';
+ if(night)o+="<rect width='900' height='500' fill='#050a1c' opacity='.4'/>"+Array.from({length:28},(_,i)=>`<circle class='star' cx='${(i*263)%900}' cy='${(i*97)%330}' r='${i%2?1.6:1}' style='animation-delay:${(i%7)*.4}s'/>`).join('');
+ else if(c==='clear')o+="<circle cx='810' cy='55' r='110' fill='#ffd27a' opacity='.2'/><circle cx='810' cy='55' r='28' fill='#ffd27a' opacity='.6'/>";
+ if(['cloud','rain','storm','snow','fog'].indexOf(c)>=0)o+=[0,1,2].map(i=>`<g class='cl' style='animation-delay:-${i*23}s'><ellipse cx='${100+i*70}' cy='${70+i*95}' rx='95' ry='26'/><ellipse cx='${160+i*70}' cy='${60+i*95}' rx='60' ry='30'/></g>`).join('');
+ if(c==='rain'||c==='storm')o+=Array.from({length:70},(_,i)=>{const x=(i*53)%900,y=(i*37)%500;return `<line class='rn' x1='${x}' y1='${y}' x2='${x-5}' y2='${y+14}' style='animation-delay:-${(i%10)*.09}s;animation-duration:${.7+(i%5)*.1}s'/>`}).join('');
+ if(c==='storm')o+="<rect class='flash' width='900' height='500'/>";
+ if(c==='snow')o+=Array.from({length:50},(_,i)=>`<circle class='snw' cx='${(i*71)%900}' cy='${(i*43)%500}' r='${2+i%3}' style='animation-delay:-${(i%9)*.8}s;animation-duration:${6+(i%4)}s'/>`).join('');
+ if(c==='fog')o+="<rect class='fogfx' width='900' height='500' fill='#cfd8dc' opacity='.38'/>";
+ return `<g class='fx'>${o}</g>`;
+}
+const EVENTS=[
+{id:'sol',n:'Winter Solstice Vigil',from:[12,18],to:[12,24],blurb:'The longest night nears.',q:[{sk:'spirit',t:'The Longest Night',place:'At home',diff:'Easy',xp:40,story:'The year’s darkest hour is also its turning point.',steps:['Note today’s sunset time and watch it if you can','Light a candle or lamp in the dark','Write down one thing to leave behind with the old year'],tip:'Wrap up warm if you watch from outdoors.'}]},
+{id:'yule',n:'Yuletide Hearth',from:[12,15],to:[1,1],wrap:1,blurb:'The hearth-fires burn and the roads grow quiet.',q:[{sk:'fellowship',t:'Gifts of the Hearth',place:'At home',diff:'Moderate',xp:50,story:'Warmth is best given away.',steps:['Choose someone who may be alone this season','Give them a gift, a call or an invitation','Stay long enough to listen'],tip:'Thoughtful beats expensive.'}]},
+{id:'turn',n:'The Turning of the Year',from:[12,27],to:[1,3],wrap:1,blurb:'Old tales end; new ones begin.',q:[{sk:'craft',t:'The Oath of the New Year',place:'At home',diff:'Easy',xp:40,story:'Mark the new year with a plan, not a pile of promises.',steps:['Write three intentions for the year','Choose the first quest you will take','Pin the list where you’ll see it'],tip:'Small and specific beats grand and vague.'},{sk:'vigour',t:'The First Walk',place:'Aberavon Beach',ll:[51.5845,-3.8055],diff:'Easy',xp:35,story:'Begin the year with the sea in your lungs.',steps:['Walk the prom in the first days of the year','Stay out for at least half an hour','Say a good word to someone you pass'],tip:'The wind off the bay can be fierce. Dress warmly.'}]},
+{id:'dwyn',n:'Dydd Santes Dwynwen',from:[1,22],to:[1,28],blurb:'The Welsh day of love and friendship.',q:[{sk:'fellowship',t:'A Token of Dwynwen',place:'At home',diff:'Easy',xp:35,story:'Tell someone they matter.',steps:['Choose someone you care about','Send a card or a handwritten note','Tell them one thing you value in them'],tip:'Friends count as much as sweethearts.'}]},
+{id:'dewi',n:'St David’s Week',from:[2,26],to:[3,3],blurb:'The patron saint’s day approaches.',q:[{sk:'lore',t:'The Patron’s Feast',place:'At home',diff:'Easy',xp:45,story:'Honour Wales in word and flavour.',steps:['Learn a Welsh proverb or a verse of a Welsh song','Cook or bake something Welsh','Share it with someone'],tip:'Cawl and Welsh cakes are classic choices.'}]},
+{id:'blue',n:'Bluebell Season',from:[4,20],to:[5,20],blurb:'The woods turn blue.',q:[{sk:'spirit',t:'The Blue Carpet',place:'Clyne Gardens, Swansea',ll:[51.5855,-4.007],diff:'Easy',xp:45,story:'For a few weeks the woodland floor is a sea of blue.',steps:['Find a wood or garden where bluebells grow','Stay on the paths','Sit and take in the colour for ten minutes'],tip:'Leave them where they grow.'}]},
+{id:'mid',n:'The Long Light',from:[6,17],to:[6,24],blurb:'The sun lingers late over the bay.',q:[{sk:'spirit',t:'The Last Light',place:'Aberavon Prom',ll:[51.5855,-3.8045],diff:'Easy',xp:40,story:'Midsummer evenings are long. Use them.',steps:['Check today’s sunset time','Be on the prom to see the sun go down','Stay until the sky is dark'],tip:'Take a layer; evenings cool quickly.'}]},
+{id:'hedge',n:'The Hedgerow Harvest',from:[8,15],to:[9,30],blurb:'The brambles hang heavy.',q:[{sk:'craft',t:'The Bramble Reckoning',place:'At home',diff:'Moderate',xp:45,story:'Late summer gives freely to those who forage with care.',steps:['Pick blackberries you can identify with certainty','Wash them and cook something with them','Share the result'],tip:'Eat only what you can identify with certainty, and pick away from busy roads.'}]},
+{id:'calan',n:'Calan Gaeaf',from:[10,28],to:[11,2],blurb:'Winter’s Eve, when old stories walk.',q:[{sk:'lore',t:'The Winter’s Eve Tale',place:'At home',diff:'Easy',xp:45,story:'Welsh tradition tells of spirits abroad on the first night of winter.',steps:['Read or listen to a Welsh folktale','Tell the tale to someone else, or write it down','Light a lamp and end the evening'],tip:'Welsh folk tales are easy to find in libraries and online.'}]},
+{id:'rem',n:'Remembrance Week',from:[11,8],to:[11,14],blurb:'A time to honour the fallen.',q:[{sk:'spirit',t:'The Quiet Hour of Remembrance',place:'Your local memorial',diff:'Easy',xp:40,story:'A moment of silence costs nothing and means a great deal.',steps:['Visit a war memorial in your community','Read a few of the names','Keep two minutes’ silence, on the 11th if you can'],tip:'A moment is enough. Respect is the point.'}]}
+];
+const evKey=e=>{const n=new Date(),y=n.getFullYear();for(const yy of[y-1,y]){const a=new Date(yy,e.from[0]-1,e.from[1]),b=new Date(yy+(e.wrap?1:0),e.to[0]-1,e.to[1],23,59);if(n>=a&&n<=b)return{y:yy,left:Math.ceil((b-n)/864e5)}}return null};
+EVENTS.forEach(e=>{const k=evKey(e);if(k)e.q.forEach((q,i)=>{const o={...q,id:e.id+i+'-'+k.y,ev:e.id};loc(o);Q.push(o)})});
+[
+{id:'castle',t:'Echoes in Oystermouth Castle',sk:'lore',place:'Oystermouth Castle, Mumbles',ll:[51.5735,-3.9795],diff:'Moderate',xp:55,rum:'Mariners say a fortress above the pier still keeps its secrets. Walk the pier first.',cond:()=>!!S.done.pier,story:'A castle has watched over the bay for centuries.',steps:['Climb to the castle above Mumbles','Find the highest point you can reach','Look out over the bay towards Aberavon'],tip:'Check opening times and whether entry is charged.'},
+{id:'arthur',t:'The Giant’s Table',sk:'lore',place:'Arthur’s Stone, Cefn Bryn',ll:[51.588,-4.18],diff:'Hard',xp:75,rum:'Those whose legs have grown strong may find a great stone table where giants once dined.',cond:()=>lvl(xpOf('vigour'))>=3,story:'A vast capstone rests on the ridge of Cefn Bryn.',steps:['Walk up onto the Cefn Bryn ridge','Find the great capstone known as Arthur’s Stone','Sit nearby and watch the clouds'],tip:'The ridge is exposed. Check the weather and wear boots.'},
+{id:'down',t:'The Silent Down',sk:'vigour',place:'Rhossili Down, Gower',ll:[51.585,-4.285],diff:'Hard',xp:80,rum:'Above the great bay a high green back rises where few walk. Cross the tidal causeway first.',cond:()=>!!S.done.worm,story:'The long ridge above Rhossili Bay carries ancient burial mounds.',steps:['Climb Rhossili Down','Look for the ancient burial mounds along the ridge','Descend before the light fades'],tip:'Exposed ground. Check the weather and the daylight.'},
+{id:'weobley',t:'The Marcher Lord’s Hall',sk:'lore',place:'Weobley Castle, Gower',ll:[51.6125,-4.242],diff:'Moderate',xp:70,rum:'Learned wanderers whisper of a fortified manor above the marshes in the north of Gower.',cond:()=>lvl(xpOf('lore'))>=3,story:'A fortified manor house stands above the northern marshes.',steps:['Travel to Weobley Castle','Explore its walls and rooms','Look out across the marshes and estuary'],tip:'Check opening times before you go.'},
+{id:'oxwich',t:'Oxwich Reach',sk:'spirit',place:'Oxwich Bay, Gower',ll:[51.561,-4.15],diff:'Moderate',xp:50,rum:'A wide bay beyond the cliffs waits for those who have walked the three-cliffed shore.',cond:()=>!!S.done.cliffs,story:'A long beach with dunes and marsh behind it.',steps:['Walk the long beach at Oxwich Bay','Find the marsh and dunes behind it','Sit and watch the water for ten minutes'],tip:'Check tide times and parking.'},
+{id:'attic',t:'The Attic of Years',sk:'craft',place:'At home',diff:'Moderate',xp:45,rum:'Behind the cleared rooms, an older clutter stirs.',cond:()=>!!S.done.room,story:'Some corners hold years of forgotten things.',steps:['Choose one box, drawer or shelf you’ve ignored','Sort it into keep, give away and discard','Take a bag to a charity shop within the week'],tip:'Decide quickly. Hesitation breeds clutter.'},
+{id:'feast',t:'A Table for the Realm',sk:'fellowship',place:'Harvey Crescent',ll:[51.5902,-3.7938],diff:'Hard',xp:70,rum:'When a street has gathered once, it may gather in feast.',cond:()=>!!S.done.party,story:'A shared meal turns neighbours into a community.',steps:['Plan a shared meal for several people','Ask each guest to bring one dish','Share a toast to the street'],tip:'Ask about allergies and dietary needs in advance.'}
+].forEach(q=>{loc(q);Q.push(q)});
+const WXI={clear:`<circle cx='12' cy='12' r='4'/><path d='M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M5 19l2-2'/>`,moon:`<path d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/>`,cloud:`<path d='M7 15h10a4 4 0 0 0 .5-8A5.5 5.5 0 0 0 7 8.5 3.3 3.3 0 0 0 7 15z'/>`,rain:`<path d='M7 14h10a4 4 0 0 0 .5-8A5.5 5.5 0 0 0 7 7.5 3.3 3.3 0 0 0 7 14zM8 17l-1 3M12 17l-1 3M16 17l-1 3'/>`,storm:`<path d='M7 14h10a4 4 0 0 0 .5-8A5.5 5.5 0 0 0 7 7.5 3.3 3.3 0 0 0 7 14zM12 15l-2 3h3l-1 3'/>`,snow:`<path d='M7 14h10a4 4 0 0 0 .5-8A5.5 5.5 0 0 0 7 7.5 3.3 3.3 0 0 0 7 14z'/><circle cx='9' cy='18' r='.8'/><circle cx='13' cy='20' r='.8'/><circle cx='17' cy='18' r='.8'/>`,fog:`<path d='M4 8h16M3 12h14M6 16h12'/>`};
+const WXN={clear:'Clear skies',cloud:'Heavy cloud',rain:'Rain on the wind',storm:'Storm gathering',snow:'Snowfall',fog:'Mist on the land'};
+const WXL={clear:'The sky lies open and clear',cloud:'Cloud hangs heavy over the bay',rain:'Rain sweeps across the bay',storm:'Storm clouds gather over the water',snow:'Snow drifts down upon the land',fog:'A grey mist veils the land'};
+const tempW=t=>t<=2?'bitter frost':t<=8?'a biting chill':t<=14?'cool air':t<=20?'mild air':'warm air';
+const windW=w=>w<8?'still airs':w<18?'a steady breeze':w<30?'a strong wind':'a howling gale';
+const TDN={rising:'Rising tide',falling:'Ebbing tide',high:'High water',low:'Low water'};
+function sunIcon(){const sn=sunInfo(),n=Date.now();if(n<sn.rise||n>sn.set)return `<svg viewBox='0 0 24 24' class='ic'>${WXI.moon}</svg>`;const f=(n-sn.rise)/(sn.set-sn.rise),x=12-9*Math.cos(Math.PI*f),y=18-9*Math.sin(Math.PI*f);return `<svg viewBox='0 0 24 24' class='ic'><path d='M3 18A9 9 0 0 1 21 18M2 18h20' opacity='.55'/><circle cx='${x.toFixed(1)}' cy='${y.toFixed(1)}' r='2.4' fill='currentColor'/></svg>`}
+function tideEv(T){return((T&&T.ev)||[]).map(e=>({type:e.type,time:e.time,t:new Date(e.date+'T'+e.time+':00').getTime()})).filter(e=>e.t===e.t).sort((a,b)=>a.t-b.t)}
+function tideNow(T){if(!T)return'';const now=Date.now(),ev=tideEv(T);if(ev.length){const nr=ev.find(e=>Math.abs(e.t-now)<=18e5);if(nr)return nr.type;const nx=ev.find(e=>e.t>now);if(nx)return nx.type==='high'?'rising':'falling'}return T.state||''}
+function tideLine(T){const now=Date.now(),ev=tideEv(T).filter(e=>e.t>now).slice(0,2);return ev.length?ev.map(e=>(e.type==='high'?'High':'Low')+' water at '+e.time).join(', then ')+'.':''}
+function burst(title){if(!CFG.fx)return;
+ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const b=document.createElement('div');b.className='burst';
+ let h="<div class='bglow'></div><div class='bring'></div><div class='bring r2'></div><div class='btx'>Quest fulfilled<small>"+esc(title)+"</small></div>";
+ for(let i=0;i<36;i++){const a=Math.random()*6.283,d=90+Math.random()*190;h+="<i class='sp' style='--x:"+(Math.cos(a)*d).toFixed(0)+"px;--y:"+(Math.sin(a)*d).toFixed(0)+"px;animation-delay:"+(Math.random()*.15).toFixed(2)+"s'></i>"}
+ b.innerHTML=h;document.body.appendChild(b);setTimeout(()=>b.remove(),2200);
+}
+let CFG={auto:true,fx:true,snd:true,ui:true,hap:true,theme:'dark',seasonal:true};try{Object.assign(CFG,JSON.parse(localStorage.getItem('wl-cfg'))||{})}catch(e){}delete CFG.vol;
+const cfgSave=()=>{try{localStorage.setItem('wl-cfg',JSON.stringify(CFG))}catch(e){}};
+function applyTheme(){const r=document.documentElement;if(CFG.theme==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',CFG.theme)}
+applyTheme();
+const SEASONS={spring:['Spring','The paths awaken'],summer:['Summer','Long days, open roads'],autumn:['Autumn','The turning leaves'],winter:['Winter','Quiet paths, bright horizons']};
+let SEASON_TEST='auto'; // Session-only developer preview; never stored in progress or backups.
+function calendarSeason(){const m=new Date().getMonth();return m>=2&&m<=4?'spring':m>=5&&m<=7?'summer':m>=8&&m<=10?'autumn':'winter'}
+function currentSeason(){return SEASON_TEST==='auto'?calendarSeason():SEASON_TEST}
+function applySeason(){const s=currentSeason();document.documentElement.dataset.season=s;document.body.dataset.seasonal=CFG.seasonal===false?'off':'on';const el=document.getElementById('season-caption');if(el)el.textContent=CFG.seasonal===false?'':SEASONS[s][0]+' · '+SEASONS[s][1]}
+applySeason();
+const CL=()=>Math.floor(xpOf()/250)+1;
+const COG=`<svg viewBox='0 0 24 24' class='ic' width='22' height='22'><path d='M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/></svg>`;
+const STAR=`<path d='M12 2l2.4 7.2H22l-6 4.6 2.3 7.2-6.3-4.5-6.3 4.5 2.3-7.2-6-4.6h7.6z'/>`;
+function plate2(){applySeason();document.getElementById('plate').innerHTML=`<button class='cogb' data-set='1' aria-label='Settings'>${COG}</button><div class='season-caption' id='season-caption'>${CFG.seasonal===false?'':SEASONS[currentSeason()][0]+' · '+SEASONS[currentSeason()][1]}</div>`}
+function fateDraw(){
+ const lim={short:90,half:300,full:1e5}[V.ft||'short'],bold=(V.fe||'gentle')==='bold',st=skyState(),bad=st.some(c=>c==='rain'||c==='storm'||c==='snow'||c==='fog'),dark=st.indexOf('night')>=0;
+ const cost=q=>(q.ll&&q.mi>=.3?trip(q).m*2:0)+(DUR[q.diff]||60);
+ const base=Q.filter(q=>!S.done[q.id]&&vis(q)&&inRange(q));
+ let pool=[];
+ for(const [tc,ec,wc] of [[1,1,1],[1,1,0],[1,0,0],[0,0,0]]){
+  pool=base.filter(q=>(!tc||cost(q)<=lim)&&!(q.ll&&(dark||lateq(q)))&&(!ec||bold||q.diff==='Easy'||(!q.ll&&q.diff!=='Hard'))&&(!wc||!bad||!q.ll));
+  if(pool.length)break;
+ }
+ if(!pool.length){V.fpick=null;V.fmsg='The fates find nothing that fits. Try a longer span of time, or a bolder spirit.';return}
+ const w=[];pool.forEach(q=>{w.push(q);if(isB(q))w.push(q,q)});
+ let q=w[Math.floor(Math.random()*w.length)];
+ if(pool.length>1&&q.id===V.fpick)q=w[Math.floor(Math.random()*w.length)];
+ V.fpick=q.id;V.fmsg='';
+ V.freason='About '+cost(q)+' minutes in all'+(q.ll&&q.mi>=.3?', road included':'')+'.'+(q.ll?' The light will hold.':'')+(bad&&!q.ll?' Foul weather keeps you by the hearth.':'')+(isB(q)?' A bounty doubles the reward.':'');
+}
+function hud(){
+ const t=xpOf(),L=CL(),into=t%250,pct=into/2.5,sp=Object.keys(SK).reduce((a,k)=>a+Math.max(0,pts(k)),0);
+ const chip=(a,v,cur,l)=>`<button data-${a}='${v}' aria-pressed='${cur===v}'>${l}</button>`;
+ const ft=V.ft||'short',fe=V.fe||'gentle';
+ let fp='';
+ if(V.fo){
+  const q=V.fpick&&Q.find(x=>x.id===V.fpick);
+  fp=`<div class='fp'><div class='fr1'><span class='k'>Time</span><span class='chips'>${chip('ft','short',ft,'An hour')}${chip('ft','half',ft,'A few hours')}${chip('ft','full',ft,'A full day')}</span></div><div class='fr1'><span class='k'>Spirit</span><span class='chips'>${chip('fe','gentle',fe,'Gentle')}${chip('fe','bold',fe,'Bold')}</span></div><button class='go' data-draw='1'>Cast the fates</button>${V.fmsg?`<p class='tip'>${esc(V.fmsg)}</p>`:''}${q?`<div class='fres'><h3>${esc(q.t)}</h3><p class='tip'>${esc(V.freason||'')}</p><button class='go' data-sel='${q.id}'>Take up the quest</button></div>`:''}</div>`;
+ }
+ document.getElementById('compass').innerHTML=`<div class='cmp'><div class='lv'><b class='ci'>Level ${L}</b><small>${adventureRank(L)}${S.equippedTitle?` · ${esc(S.equippedTitle)}`:""}</small>${sp?`<button class='pts' data-tab='skills'>${sp} skill point${sp>1?'s':''}</button>`:''}</div><div class='xt'><div class='xf' style='width:${pct}%'></div><i class='xm' style='left:${pct}%'></i><span class='xl'>${250-into} to Level ${L+1}</span></div><button class='fh' data-fate='1' aria-expanded='${!!V.fo}'><svg viewBox='0 0 24 24' class='ic'>${STAR}</svg><span>Fate’s Hand</span></button></div>${fp}`;
+ modal();
+}
+function modal(){
+ const m=document.getElementById('modal');const op=m.querySelector('.mp'),sT=op?op.scrollTop:0;
+ if(!V.set){m.innerHTML='';return}
+ const tg=(k,l)=>`<div class='sr'><span>${l}</span><button class='tgl' data-cfg='${k}' aria-pressed='${!!CFG[k]}'>${CFG[k]?'On':'Off'}</button></div>`;
+ const th=['auto','dark','light'].map(v=>`<button data-cth='${v}' aria-pressed='${CFG.theme===v}'>${cap(v)}</button>`).join('');
+ const w=V.wipe?`<p><b>Erase everything?</b> Every quest, skill, perk, Chronicle entry and stored photograph will be deleted. This cannot be undone.</p><p><button class='go dg' data-wipe='yes'>Yes, erase everything</button> <button class='lnk' data-wipe='no'>Keep my progress</button></p>`:`<p><button class='lnk' data-wipe='ask'>Erase all progress</button></p><p class='tip'>Deletes progress, Chronicle entries and stored photographs.</p>`;
+ let bk=`<p class='tip'>Your progress is stored in this browser. Download a complete backup before changing devices or browsers.</p>`;
+ bk+=`<div class='backup-primary'><button class='go' data-full-export='1'>Download complete backup</button><p class='tip'>Includes progress and Chronicle photographs.</p><button class='lnk' data-full-import='1'>Restore complete backup</button><input class='photo-input' id='full-backup-input' type='file' accept='.json,application/json'><p class='tip'>Restoring replaces existing progress and photographs. Keep your previous backup until restoration is confirmed.</p></div>`;
+ let legacy=`<p class='tip'>Older WL1 progress codes and separate photograph backups remain supported for compatibility.</p>`;
+ if(V.bk==='show')legacy+=`<textarea class='tx' readonly rows='4'>${saveCode()}</textarea><p><button class='go' data-bk='copy'>Copy code</button> <button class='lnk' data-bk=''>Hide</button></p>`;
+ else if(V.bk==='restore')legacy+=V.rpend?`<p>${esc(V.rsum)}</p><p><button class='go' data-bk='apply'>Replace my progress</button> <button class='lnk' data-bk=''>Cancel</button></p>`:`<textarea class='tx' id='rcode' rows='4' placeholder='Paste your save code here'></textarea>${V.bkmsg?`<p class='tip'>${esc(V.bkmsg)}</p>`:''}<p><button class='go' data-bk='check'>Check the code</button> <button class='lnk' data-bk=''>Cancel</button></p>`;
+ else legacy+=`<p><button class='lnk' data-bk='show'>Back up my save code</button> <button class='lnk' data-bk='restore'>Restore a save code</button></p>`;
+ legacy+=`<p><button class='lnk' data-photo-export='1'>Download photos only</button> <button class='lnk' data-photo-import='1'>Restore photos only</button><input class='photo-input' id='photo-backup-input' type='file' accept='.json,application/json'></p>`;
+ bk+=`<details class='backup-legacy' ${V.bk?'open':''}><summary>Legacy backup options</summary><div class='sr col'>${legacy}</div></details>`;
+ m.innerHTML=`<div class='mod' data-cset='1'><div class='mp' role='dialog' aria-label='Settings'><h2 class='ci'>Settings</h2><p class='tip'>Manage Wayward and its appearance.</p>
+ <details class='settings-group' ${V.settingsGroup==='appearance'?'open':''}><summary>Appearance &amp; atmosphere</summary>${tg('fx','Celebration effects')}${tg('snd','Sound')}${tg('ui','Menu sounds')}${tg('hap','Vibration on your phone')}${tg('seasonal','Seasonal atmosphere')}<div class='sr'><span>Theme</span><span class='chips' style='margin:0'>${th}</span></div></details>
+ <details class='settings-group' ${V.settingsGroup==='skies'?'open':''}><summary>Weather &amp; skies</summary>${tg('auto','Read the skies when the app opens')}</details>
+ <details class='settings-group' ${V.settingsGroup==='records'||V.bk?'open':''}><summary>Backups &amp; records</summary><div class='sr col'>${bk}</div></details>
+ <details class='settings-group' ${V.settingsGroup==='developer'?'open':''}><summary>Advanced</summary><details class='advanced-dev' ${V.settingsGroup==='developer'?'open':''}><summary>Developer tools · GPS &amp; seasons</summary><div class='sr col'><p class='tip'>Normal play requires real GPS for quests with a mapped destination. Simulation resets on reload and marks test completions as simulated.</p><button class='tgl' data-gpstoggle='1' aria-pressed='${GPS_TEST.enabled}'>${GPS_TEST.enabled?'Disable':'Enable'} developer simulation</button>${GPS_TEST.enabled?`<p class='chips'>${[['near','Within range'],['far','Too far'],['poor','Inaccurate GPS'],['denied','Permission denied']].map(([k,n])=>`<button data-gpstest='${k}' aria-pressed='${GPS_TEST.scenario===k}'>${n}</button>`).join('')}</p>`:''}<div class='sr col'><p><b class='ci'>Season preview</b></p><p class='tip'>Preview the seasonal artwork and colours without changing the date. This is temporary and resets when you reload. Enable Seasonal atmosphere in Appearance to see the effect.</p><div class='chips'>${[['auto','Actual season'],['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']].map(([k,n])=>`<button data-season-test='${k}' aria-pressed='${SEASON_TEST===k}'>${n}</button>`).join('')}</div><p class='season-test-hint'>Showing: ${SEASONS[currentSeason()][0]}${SEASON_TEST==='auto'?' (automatic)':' (preview)'}</p></div></div></details></details>
+ <details class='settings-group' ${V.wipe?'open':''}><summary>Danger zone</summary><div class='sr col'>${w}</div></details><p><button class='go' data-set='0'>Close settings</button></p></div></div>`;
+
+ const np=m.querySelector('.mp');if(np)np.scrollTop=V.wipe?np.scrollHeight:sT;
+}
+let AC=null;
+function sfxOld(k){
+ if(!CFG.snd)return;
+ try{
+  AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+  const t=AC.currentTime,out=AC.createGain();out.gain.value=VOL();out.connect(AC.destination);
+  const bell=(f,s,d)=>{[1,2.01].forEach((m,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=i?'sine':'triangle';o.frequency.value=f*m;g.gain.setValueAtTime(.0001,t+s);g.gain.linearRampToValueAtTime(i?.25:1,t+s+.02);g.gain.exponentialRampToValueAtTime(.0001,t+s+d);o.connect(g);g.connect(out);o.start(t+s);o.stop(t+s+d+.05)})};
+  if(k==='done')[[523.25,0,.9],[659.25,.12,.9],[783.99,.24,1.4]].forEach(a=>bell(...a));
+  else if(k==='level')[[392,0,.8],[523.25,.14,.8],[659.25,.28,.8],[783.99,.42,.9],[1046.5,.58,1.8]].forEach(a=>bell(...a));
+  else if(k==='perk')[[659.25,0,.6],[987.77,.12,1]].forEach(a=>bell(...a));
+  else if(k==='crack'){
+   for(let i=0;i<4;i++){const n=Math.floor(AC.sampleRate*.25),b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let j=0;j<n;j++)d[j]=(Math.random()*2-1)*Math.pow(1-j/n,3);const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=1800-i*350;g.gain.value=1.4;s.connect(f);f.connect(g);g.connect(out);s.start(t+i*.16)}
+   const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(90,t+.5);o.frequency.exponentialRampToValueAtTime(35,t+1.2);g.gain.setValueAtTime(.9,t+.5);g.gain.exponentialRampToValueAtTime(.0001,t+1.3);o.connect(g);g.connect(out);o.start(t+.5);o.stop(t+1.4);
+  }
+ }catch(e){}
+}
+const VOL=()=>.18; // Fixed comfortable level; device controls overall volume.
+function sfxB(k){
+ if(!CFG.snd)return;
+ if(k==='crack'){sfxOld(k);return}
+ try{
+  AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+  if(!AC._rv){const c=AC.createConvolver(),n=Math.floor(AC.sampleRate*2.4),b=AC.createBuffer(2,n,AC.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.6)}c.buffer=b;const w=AC.createGain();w.gain.value=.6;c.connect(w);w.connect(AC.destination);AC._rv=c}
+  const t=AC.currentTime,out=AC.createGain();out.gain.value=VOL();out.connect(AC.destination);const send=AC.createGain();send.gain.value=.7;out.connect(send);send.connect(AC._rv);
+  const env=(g,s,a,d,v)=>{g.gain.setValueAtTime(.0001,t+s);g.gain.linearRampToValueAtTime(v,t+s+a);g.gain.exponentialRampToValueAtTime(.0001,t+s+d)};
+  const pad=(f,s,d,v)=>{const lp=AC.createBiquadFilter(),g=AC.createGain();lp.type='lowpass';lp.frequency.value=1400;env(g,s,.5,d,v);lp.connect(g);g.connect(out);[-5,5].forEach(c=>{const o=AC.createOscillator();o.type='triangle';o.frequency.value=f;o.detune.value=c;o.connect(lp);o.start(t+s);o.stop(t+s+d+.1)})};
+  const horn=(f,s,d,v)=>{const lp=AC.createBiquadFilter(),g=AC.createGain(),o=AC.createOscillator();o.type='sawtooth';o.frequency.value=f;lp.type='lowpass';lp.frequency.setValueAtTime(250,t+s);lp.frequency.linearRampToValueAtTime(1100,t+s+.9);env(g,s,.7,d,v);o.connect(lp);lp.connect(g);g.connect(out);o.start(t+s);o.stop(t+s+d+.1)};
+  const bell=(f,s,d,v)=>{[1,2.01].forEach((m,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=i?'sine':'triangle';o.frequency.value=f*m;g.gain.setValueAtTime(.0001,t+s);g.gain.linearRampToValueAtTime((i?.25:1)*v,t+s+.02);g.gain.exponentialRampToValueAtTime(.0001,t+s+d);o.connect(g);g.connect(out);o.start(t+s);o.stop(t+s+d+.05)})};const bellDeep=(f,s,d,v)=>{[[.5,.55,1.1],[1,1,1],[1.2,.6,.8],[1.5,.4,.6],[2,.45,.5],[2.5,.2,.35],[4,.12,.2]].forEach(p=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f*p[0];env(g,s,.006,d*p[2],v*p[1]);o.connect(g);g.connect(out);o.start(t+s);o.stop(t+s+d*p[2]+.1)});const n=Math.floor(AC.sampleRate*.05),b=AC.createBuffer(1,n,AC.sampleRate),dd=b.getChannelData(0);for(let j=0;j<n;j++)dd[j]=(Math.random()*2-1)*Math.pow(1-j/n,3);const sr=AC.createBufferSource(),fl=AC.createBiquadFilter(),gg=AC.createGain();sr.buffer=b;fl.type='bandpass';fl.frequency.value=f*3;gg.gain.value=v*.6;sr.connect(fl);fl.connect(gg);gg.connect(out);sr.start(t+s)};
+  const thud=(s,v)=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(120,t+s);o.frequency.exponentialRampToValueAtTime(38,t+s+.5);env(g,s,.01,.7,v);o.connect(g);g.connect(out);o.start(t+s);o.stop(t+s+.8)};
+  if(k==='done'){[[146.83,0],[220,0],[293.66,.05],[349.23,.1]].forEach(a=>pad(a[0],a[1],2.8,.28));[[523.25,0,.9],[659.25,.12,.9],[783.99,.24,1.4]].forEach(a=>bell(a[0],a[1],a[2],1))}
+  else if(k==='level'){thud(0,.9);horn(73.42,0,3,.35);horn(110,.15,2.8,.28);[[146.83,.4],[220,.7],[293.66,1],[349.23,1.3],[440,1.6]].forEach(a=>pad(a[0],a[1],2.8,.26));[[392,0,.8],[523.25,.14,.8],[659.25,.28,.8],[783.99,.42,.9],[1046.5,.58,1.8]].forEach(a=>bell(a[0],a[1],a[2],1))}
+  else if(k==='perk'){[[659.25,0,.6],[987.77,.12,1]].forEach(a=>bell(a[0],a[1],a[2],1))}
+  else if(k==='tick'){const n=Math.floor(AC.sampleRate*.03),b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let j=0;j<n;j++)d[j]=(Math.random()*2-1)*Math.pow(1-j/n,2);const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=2600;g.gain.value=.5;s.connect(f);f.connect(g);g.connect(out);s.start(t)}
+ }catch(e){}
+}
+function sfx(k){
+ if(!CFG.snd)return;
+ 
+ sfxB(k);
+}
+const hap=p=>{if(CFG.hap&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}};
+function saveCode(){const o={v:1,t:Date.now(),S:{done:S.done,perks:S.perks,rep:S.rep,rlog:S.rlog,seen:S.seen,cool:S.cool||{},enc:S.enc||null,achievements:S.achievements||{},equippedTitle:S.equippedTitle||"",destDraws:S.destDraws||{},destHistory:S.destHistory||{},destHub:S.destHub||"all"}};return 'WL1:'+btoa(unescape(encodeURIComponent(JSON.stringify(o))))}
+function readCode(c){try{c=String(c||'').trim();if(c.indexOf('WL1:')!==0)return null;const o=JSON.parse(decodeURIComponent(escape(atob(c.slice(4)))));if(!o||o.v!==1||!o.S||typeof o.S.done!=='object'||Array.isArray(o.S.done))return null;return o}catch(e){return null}}
+const isDawn=()=>{const s=sunInfo(),n=Date.now();return n>=s.rise-18e5&&n<=s.rise+54e5};
+const isDusk=()=>{const s=sunInfo(),n=Date.now();return n>=s.set-54e5&&n<=s.set+18e5};
+const isNight=()=>{const s=sunInfo(),n=Date.now();return n<s.rise-18e5||n>s.set+18e5};
+const wxIs=c=>{const k=getSky(),w=k&&k.w;return !!w&&(c==='wind'?w.wind>=20:c==='cold'?w.temp<=5:w.cond===c)};
+const cool=id=>!S.cool||!S.cool[id]||Date.now()-S.cool[id]>72e6;
+[
+{id:'wdawn',win:'Dawn only',sk:'vigour',diff:'Easy',xp:45,cond:()=>isDawn()&&cool('wdawn'),gen:()=>({t:'Dawn Patrol',place:'Aberavon Prom',ll:[51.584,-3.8045],story:'The bay at first light belongs to very few.',steps:['Walk the prom as the sun rises','Watch the light spread across the water','Return home to a hot drink'],tip:'Wrap up warm; the dawn wind bites.'})},
+{id:'wgold',win:'Dusk only',sk:'spirit',diff:'Easy',xp:40,cond:()=>isDusk()&&cool('wgold'),gen:()=>({t:'The Golden Hour',place:'Aberavon Prom',ll:[51.5835,-3.8015],story:'As the sun sinks, the whole bay turns to gold.',steps:['Be on the seafront as the sun nears the horizon','Watch the colours shift for ten minutes','Stay until the sun slips from view'],tip:'Bring a layer; it chills quickly after sunset.'})},
+{id:'wnight',win:'After dark',sk:'spirit',diff:'Easy',xp:40,cond:()=>isNight()&&cool('wnight'),gen:()=>({t:'The Night Watch',place:'Under the stars',ll:null,story:'When the land sleeps, the sky wakes.',steps:['Step outside, into a garden or onto a doorstep','Look up for ten minutes','Find the brightest light and learn its name'],tip:'Stay close to home and keep a light with you.'})},
+{id:'wrain',win:'In the rain',sk:'vigour',diff:'Easy',xp:40,cond:()=>wxIs('rain')&&cool('wrain'),gen:()=>({t:'The Rain Wanderer',place:'Around Aberavon',ll:null,story:'Most people hide from the rain. Wanderers walk in it.',steps:['Dress for the wet','Walk a short loop of your choice','Find the finest puddle and pause by it'],tip:'Waterproofs and good shoes make all the difference.'})},
+{id:'wstorm',win:'In a storm',sk:'spirit',diff:'Easy',xp:45,cond:()=>wxIs('storm')&&cool('wstorm'),gen:()=>({t:'The Storm Watch',place:'At home',ll:null,story:'The sky is at its mightiest. Watch from a safe place.',steps:['Watch the storm from a sheltered window','Count the seconds between flash and thunder','Write three lines about what you saw'],tip:'Stay indoors. Never shelter under trees or on exposed ground.'})},
+{id:'wsnow',win:'When snow falls',sk:'vigour',diff:'Easy',xp:55,cond:()=>wxIs('snow')&&cool('wsnow'),gen:()=>({t:'Snowbound',place:'Around Aberavon',ll:null,story:'Snow is rare on this coast. Seize it.',steps:['Step out and leave the first footprints','Build or shape something from the snow','Photograph the street transformed'],tip:'Mind the ice underfoot and wear sturdy boots.'})},
+{id:'wfog',win:'In mist or fog',sk:'lore',diff:'Easy',xp:40,cond:()=>wxIs('fog')&&cool('wfog'),gen:()=>({t:'The Veiled Land',place:'Around Aberavon',ll:null,story:'Mist hides the familiar and reveals the unnoticed.',steps:['Walk somewhere you know well','Notice three things you usually miss','Write down how the place feels in the mist'],tip:'Stay visible near roads and keep to paths you know.'})},
+{id:'wclear',win:'On a clear day',sk:'vigour',diff:'Easy',xp:40,cond:()=>wxIs('clear')&&!isNight()&&cool('wclear'),gen:()=>({t:'The Open Sky',place:'Anywhere with a view',ll:null,story:'A clear day deserves a wide horizon.',steps:['Go somewhere with a long view','Stay for ten minutes','Name three things you can see far away'],tip:'The prom, a hilltop or a headland all work.'})},
+{id:'wwind',win:'On a windy day',sk:'vigour',diff:'Easy',xp:40,cond:()=>wxIs('wind')&&cool('wwind'),gen:()=>({t:'The Wind Walker',place:'Aberavon Prom',ll:[51.5845,-3.806],story:'Let the wind scour the cobwebs away.',steps:['Walk the prom into the wind','Face it and take ten slow breaths','Walk back with the wind at your back'],tip:'Keep well back from the water in rough weather.'})},
+{id:'wcold',win:'On a cold day',sk:'fellowship',diff:'Easy',xp:35,cond:()=>wxIs('cold')&&cool('wcold'),gen:()=>({t:'The Winter Hearth',place:'At home',ll:null,story:'A cold day is the best excuse for warmth.',steps:['Make a warm drink or a pot of soup','Share it with someone, or take it to them','Stay and talk for a while'],tip:'Check on anyone who might be struggling with the cold.'})}
+].forEach(q=>{q.rep=1;regen(q);Q.push(q)});
+const ndone=()=>Q.filter(q=>S.done[q.id]).length;
+[
+{id:'lido',req:'shore',t:'The Lido Challenge',sk:'vigour',place:'Afan Lido, Aberavon',ll:[51.5845,-3.8065],diff:'Easy',xp:40,story:'The seafront leisure centre has stood by the bay for generations. Test your strength within its walls.',steps:['Visit Afan Lido on the seafront','Take a swim, a class or a gym session','Finish with a walk along the prom'],tip:'Check opening times, session availability and any charges.'},
+{id:'steps15',req:'steps',t:'Fifteen Thousand Steps',sk:'vigour',place:'Around Aberavon',diff:'Hard',xp:70,story:'Ten thousand was only the beginning.',steps:['Plan a route, or a day of walking','Reach 15,000 steps before the day ends','Rest and stretch afterwards'],tip:'Break it into several walks if you need to.'},
+{id:'orangery',req:'stones',t:'Tea at the Orangery',sk:'fellowship',place:'Margam Country Park',ll:[51.5628,-3.7255],diff:'Easy',xp:40,story:'Great houses kept orangeries for sheltered pleasure. Take your share of it.',steps:['Visit the orangery and its gardens','Take a hot drink somewhere in the park','Stay a while and watch the grounds'],tip:'Check what is open in winter before you go.'},
+{id:'rest',req:'light',t:'The Surfer’s Shore',sk:'vigour',place:'Rest Bay, Porthcawl',ll:[51.4905,-3.7135],diff:'Moderate',xp:50,story:'A broad bay on the Porthcawl coast, loved by surfers and walkers alike.',steps:['Walk the coast path above Rest Bay','Watch the waves from the clifftop or the sand','Stop for something warm before you head home'],tip:'Check tide times and keep to the paths.'},
+{id:'ncastle',req:'abbey',t:'The Gatehouse of Neath',sk:'lore',place:'Neath Castle ruins',ll:[51.66,-3.803],diff:'Easy',xp:40,story:'The remains of Neath’s castle stand among modern streets.',steps:['Find the castle remains in the town centre','Look closely at the stonework','Imagine the town as it was when the castle was whole'],tip:'Check access before you go.'},
+{id:'summit',req:'miners',t:'The Valley Summit',sk:'vigour',place:'Afan Valley',ll:[51.633,-3.69],diff:'Hard',xp:75,story:'Higher paths wait above the forest.',steps:['Choose one of the longer waymarked trails','Climb to its highest viewpoint','Rest there and take in the valley'],tip:'Pack food and water, and check the weather and daylight.'},
+{id:'wtable',req:'cake',t:'The Welsh Table',sk:'craft',place:'At home',diff:'Moderate',xp:55,story:'You have mastered the griddle. Now cook a feast.',steps:['Plan a Welsh meal with at least two courses','Cook it from scratch','Share it with someone'],tip:'Cawl, rarebit and Welsh cakes make a fine menu.'},
+{id:'tawe',req:'museum',t:'The Tawe Trail',sk:'vigour',place:'River Tawe, Swansea',ll:[51.636,-3.939],diff:'Moderate',xp:50,story:'A riverside path runs north from the marina along the River Tawe.',steps:['Join the riverside path near the marina','Follow it as far as is comfortable','Walk back by the same route'],tip:'Stay on the path and take care near the water.'},
+{id:'botanic',req:'park',t:'The Garden Under Glass',sk:'lore',place:'Singleton Botanical Gardens',ll:[51.609,-3.979],diff:'Easy',xp:40,story:'Singleton Park holds botanical gardens with a glasshouse full of unfamiliar plants.',steps:['Visit the botanical gardens in Singleton Park','Find the glasshouse and walk through it','Learn the name of one plant you have never seen'],tip:'Check opening times and entry.'},
+{id:'cwmdonkin',req:'dylan',t:'The Poet’s Park',sk:'lore',place:'Cwmdonkin Park, Swansea',ll:[51.6258,-3.9735],diff:'Easy',xp:45,story:'A young Dylan Thomas played in this hillside park, which later found its way into his verse.',steps:['Walk up to Cwmdonkin Park in the Uplands','Find a bench with a view','Read one of his poems, quietly aloud'],tip:'Reading is best when the park is quiet.'},
+{id:'langland',req:'pier',t:'The Langland Cliffs',sk:'vigour',place:'Langland Bay',ll:[51.5695,-3.999],diff:'Moderate',xp:45,story:'The coast path from Mumbles winds around headlands to a sandy bay.',steps:['Follow the coast path from Mumbles towards Langland','Pause at a viewpoint above the sea','Return by the same path, or catch a bus back'],tip:'Check tide times and wear sturdy shoes.'},
+{id:'pwlldu',req:'cliffs',t:'The Hidden Cove',sk:'vigour',place:'Pwlldu Bay, Gower',ll:[51.5585,-4.0645],diff:'Hard',xp:70,story:'A shingle bay tucked below the cliffs, reached only on foot.',steps:['Walk down the valley path to Pwlldu Bay','Stand on the shingle and listen to the sea','Make the climb back before the light fades'],tip:'The route is steep in places. Check tide times and the daylight.'},
+{id:'edgar',req:'down',t:'The Polar Companion',sk:'lore',place:'St Mary’s Church, Rhossili',ll:[51.5715,-4.2905],diff:'Moderate',xp:60,story:'A memorial in Rhossili church honours a local man who joined Scott’s expedition to the Antarctic.',steps:['Visit the church above Rhossili Bay','Find the memorial to Edgar Evans','Look out over the bay he once knew'],tip:'Check whether the church is open.'},
+{id:'marsh',req:'weobley',t:'The Marsh Ponies',sk:'spirit',place:'Llanrhidian Marsh',ll:[51.615,-4.225],diff:'Moderate',xp:45,story:'Wild ponies roam the salt marshes of north Gower.',steps:['Travel to the edge of Llanrhidian Marsh','Look for ponies grazing on the marsh','Watch them quietly from a distance'],tip:'Never feed or approach the animals, and keep dogs on leads. Mind the tide.'},
+{id:'digital',req:'attic',t:'The Digital Hearth',sk:'craft',place:'At home',diff:'Easy',xp:35,story:'Clutter lives in screens as well as attics.',steps:['Pick one folder, inbox or photo roll','Delete or file for thirty minutes','Back up what matters'],tip:'Stop when the timer ends.'},
+{id:'pack',cond:()=>CL()>=2,t:'The Wayfarer’s Pack',sk:'craft',place:'At home',diff:'Easy',xp:30,story:'Every journey goes better with the right kit.',steps:['Choose a bag you can carry comfortably','Pack water, a layer, a snack and a charger','Keep it by the door, ready to go'],tip:'A small first-aid kit is worth the space.'},
+{id:'bus',cond:()=>CL()>=2,t:'The Open Road by Bus',sk:'fellowship',place:'Anywhere on the map',diff:'Easy',xp:40,story:'The bus network joins every town on this coast. Use it.',steps:['Pick a destination you have never reached by bus','Ride there and wander for an hour','Ride home and note what you noticed'],tip:'Check timetables and the last service home.'},
+{id:'beyond',cond:()=>CL()>=3,t:'A Day Beyond the Bay',sk:'vigour',place:'Anywhere on the map',diff:'Hard',xp:90,story:'Spend a whole day exploring somewhere new, with a friend if you can.',steps:['Choose a place from the map you have never visited','Spend the day there, start to finish','Return with at least one story to tell'],tip:'Check the daylight and tide times in the almanac.'},
+{id:'season',cond:()=>CL()>=4,t:'The Oath of the Season',sk:'craft',place:'At home',diff:'Easy',xp:40,story:'Each season asks something different of you.',steps:['Pick a goal for the coming season','Break it into three small steps','Complete the first step this week'],tip:'Write it down where you will see it.'},
+{id:'march',cond:()=>CL()>=5,t:'The Long March',sk:'vigour',place:'Anywhere on the map',diff:'Hard',xp:100,story:'The mightiest deed on foot: ten miles in a single day.',steps:['Plan a walking route of about ten miles','Walk it in a single day','Rest properly afterwards'],tip:'Carry water and food, and plan how to get home if you tire.'},
+{id:'historian',cond:()=>lvl(xpOf('lore'))>=2,t:'The Local Historian',sk:'lore',place:'Around Port Talbot',diff:'Moderate',xp:45,story:'Every street has a past.',steps:['Find three monuments, plaques or old buildings near you','Learn one fact about each','Tell someone what you found'],tip:'Libraries and local history societies are a good place to start.'},
+{id:'grateful',cond:()=>lvl(xpOf('spirit'))>=2,t:'The Gratitude Walk',sk:'spirit',place:'Around Aberavon',diff:'Easy',xp:35,story:'A walk can be a way of counting blessings.',steps:['Walk for half an hour without music','Name ten things you are grateful for as you go','Write the best three down afterwards'],tip:'Slow down and notice the small things.'},
+{id:'volunteer',cond:()=>lvl(xpOf('fellowship'))>=2,t:'The Volunteer’s Hour',sk:'fellowship',place:'Your community',diff:'Hard',xp:65,story:'Strength shared is strength doubled.',steps:['Find a local group or charity that needs help','Give an hour of your time','Ask how you could help again'],tip:'A beach clean or litter pick counts too.'},
+{id:'apprentice',cond:()=>lvl(xpOf('craft'))>=2,t:'The Seven-Day Apprenticeship',sk:'craft',place:'At home',diff:'Hard',xp:80,story:'Mastery begins with a single week of practice.',steps:['Choose a skill you would like to learn','Practise it for at least fifteen minutes a day for a week','Show someone what you have learned'],tip:'Pick something small enough to enjoy.'},
+{id:'remember',cond:()=>ndone()>=5,t:'The Deeds Remembered',sk:'spirit',place:'At home',diff:'Easy',xp:35,story:'A traveller should sometimes look back at the road.',steps:['Open your chronicle and read your entries','Choose the deed you are proudest of','Write down why it mattered'],tip:'Be kind to yourself in what you write.'},
+{id:'future',cond:()=>ndone()>=10,t:'A Letter to Your Future Self',sk:'craft',place:'At home',diff:'Easy',xp:45,story:'Send a message down the years.',steps:['Write a letter to yourself a year from now','Describe what you hope has changed','Seal it and set a reminder to open it'],tip:'Keep it somewhere safe.'},
+{id:'mentor',cond:()=>ndone()>=15,t:'The Mentor’s Path',sk:'fellowship',place:'Your community',diff:'Moderate',xp:60,story:'Wisdom grows when it is passed on.',steps:['Think of something you have learned on your journey','Teach or show it to someone else','Ask what they would like to learn next'],tip:'Patience matters more than expertise.'},
+{id:'reckoning',cond:()=>ndone()>=20,t:'The Grand Reckoning',sk:'spirit',place:'At home',diff:'Hard',xp:90,story:'A reckoning of the road travelled, and the road ahead.',steps:['Spend an evening reviewing your journey so far','List your five greatest deeds and your five biggest lessons','Set three intentions for the months ahead'],tip:'Take your time; there is no rush.'}
+].forEach(q=>{loc(q);Q.push(q)});
+['langland','pwlldu','rest','edgar','marsh'].forEach(i=>TQ.add(i));
+function crack(done){sfx('crack');hap([80,40,120,40,200]);
+ if(!CFG.fx||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)){done();return}
+ const W=innerWidth,H=innerHeight,u=Math.max(W,H)/100,cx=W/2,cy=H/2;let p='';
+ for(let i=0;i<10;i++){
+  const a=i/10*6.283+Math.random()*.5;let x=cx,y=cy,d='M'+cx+' '+cy;
+  for(let s=0;s<8;s++){
+   const aa=a+(Math.random()-.5)*.7,r=(6+Math.random()*8)*u;x+=Math.cos(aa)*r;y+=Math.sin(aa)*r;d+=' L'+x.toFixed(0)+' '+y.toFixed(0);
+   if(Math.random()<.4){const ba=aa+(Math.random()<.5?-1:1)*(.6+Math.random()*.5),bx=x+Math.cos(ba)*5*u,by=y+Math.sin(ba)*5*u;p+=`<path class='cr' pathLength='1' d='M${x.toFixed(0)} ${y.toFixed(0)} L${bx.toFixed(0)} ${by.toFixed(0)}' style='animation-delay:${(.1+s*.06).toFixed(2)}s'/>`}
+  }
+  p+=`<path class='cr' pathLength='1' d='${d}' style='animation-delay:${(i*.02).toFixed(2)}s'/>`;
+ }
+ const b=document.createElement('div');b.className='crk';
+ b.innerHTML=`<div class='cfl'></div><svg viewBox='0 0 ${W} ${H}'>${p}</svg>`;
+ const m=document.querySelector('main');document.body.appendChild(b);m.classList.add('shk');
+ setTimeout(done,1650);
+ setTimeout(()=>{m.classList.remove('shk');b.classList.add('out')},1300);
+ setTimeout(()=>b.remove(),2300);
+}
+function lvlBurst(L){
+ if(!CFG.fx||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))return;
+ const b=document.createElement('div');b.className='burst big';
+ let h=`<div class='bglow'></div><div class='bring'></div><div class='bring r2'></div><svg class='bst' viewBox='0 0 24 24'>${STAR}</svg><div class='btx'>Level ${L}<small>${adventureRank(L)}</small></div>`;
+ for(let i=0;i<70;i++){const a=Math.random()*6.283,d=120+Math.random()*260;h+=`<i class='sp' style='--x:${(Math.cos(a)*d).toFixed(0)}px;--y:${(Math.sin(a)*d).toFixed(0)}px;animation-delay:${(Math.random()*.25).toFixed(2)}s'></i>`}
+ b.innerHTML=h;document.body.appendChild(b);setTimeout(()=>b.remove(),3200);
+}
+function tidings(){
+ // Only active encounters need an announcement. Bounties appear on their quests.
+ let r='';
+ if(S.enc){const e=ENC[S.enc.i];r+=`<div class='tr'><span class='tl'>Omen</span><span class='tt'>${encFmt(e)}</span><span class='ta'><button class='lnk' data-enc='1'>Done, +${e.x}</button> <button class='lnk' data-enc='0'>Pass</button></span></div>`}
+ return r?`<div class='tid'>${r}</div>`:'';
+}
+function heralds(){
+ const sn=sunInfo(),n=Date.now(),k=getSky(),W=k&&k.w,T=TIDE&&Date.now()-TIDE.t<24*36e5&&Array.isArray(TIDE.events)&&TIDE.events.some(e=>e.time>Date.now())?TIDE:null,night=n<sn.rise||n>sn.set;
+ const sv=n<sn.rise?'Dawn at '+tm(sn.rise):n>sn.set?'Night holds the land':(sn.set-n<54e5?'Dusk approaches':dur(sn.set-n)+' of light');
+ const wc=W?(W.cond==='clear'&&night?'moon':W.cond):'';
+ const wv=W?(W.cond==='clear'&&night?'Starlit sky':WXN[W.cond]):'Unread';
+ const nextT=T?T.events.find(e=>e.time>n):null;const ts=nextT?(nextT.type==='high'?'rising':'falling'):'';const tv=tideBusy?'Reading…':T?(nextT?(nextT.type==='high'?'Rising':'Falling'):'Read anew'):'Unread';
+ const wsvg=`<svg viewBox='0 0 24 24' class='ic' style='opacity:${W?1:.45}'>${WXI[wc]||WXI.cloud}</svg>`;
+ const ti=`<svg viewBox='0 0 24 24' class='ic' style='opacity:${T?1:.45}'><path d='M3 14c3-3 6 3 9 0s6 3 9 0M3 18c3-3 6 3 9 0s6 3 9 0'/>${ts==='rising'?`<path d='M12 3v7M9 6l3-3 3 3'/>`:ts==='falling'?`<path d='M12 3v7M9 7l3 3 3-3'/>`:''}</svg>`;
+ const cell=(a,ic,v)=>`<div class='hdc'>${ic}<div class='k'>${a}</div><div class='v'>${v}</div></div>`;
+ let p='';
+ if(V.skyo){
+  const left=n<sn.rise?'The land still sleeps.':n<sn.set?dur(sn.set-n)+' remain before dusk.':'Dawn returns with the morning.';
+  p=`<div class='hdp'><p><b class='ci'>Sun</b><br>The sun rises at ${tm(sn.rise)} and sets at ${tm(sn.set)}. ${left}</p><p><b class='ci'>Sky</b><br>${W?WXL[W.cond]+'. '+cap(tempW(W.temp))+' and '+windW(W.wind)+'.':'The skies are unread. Consult the heavens to learn what the day holds.'}</p><p><b class='ci'>Sea</b><br>${T?T.events.filter(e=>e.time>n).slice(0,2).map(e=>(e.type==='high'?'High':'Low')+' water at '+tm(new Date(e.time))+' ('+e.level.toFixed(1)+' m)').join(', then '):tideBusy?'Consulting the tides…':tideError?'Tide lookup failed: '+esc(tideError):'The tides are unread.'} <span class='tip'>Confirm with the official tide tables before any crossing.</span></p><p class='tip'>${k?'Last read '+Math.round((n-k.t)/6e4)+' minutes ago.':''}</p><button class='go' data-sky='1' ${V.busy?'disabled':''}>${V.busy?'Reading the heavens...':'Consult the heavens'}</button></div>`;
+ }
+ return `<div class='hd'><button class='hdb' data-skyt='1' aria-expanded='${!!V.skyo}'>${cell('Sun',sunIcon(),sv)}${cell('Sky',wsvg,wv)}${cell('Sea',ti,tv)}<span class='hdt'>${V.busy?'Updating weather...':V.skyo?'Hide weather details':'Show weather details'}</span></button>${p}</div>`;
+}
+function rumours(){
+ const rs=Q.filter(q=>q.rum),op=rs.filter(vis),hid=rs.filter(q=>!vis(q));
+ return `<details class='rumour-drawer'><summary class='ci'>The Rumour Board <span class='tip'>· ${op.length} revealed</span></summary><div class='rumour-content'><p class='tip'>Whispers gather here. Do deeds, and the true ones reveal themselves.</p>`+hid.map(q=>`<div class='j'><p style='margin:0'>“${esc(q.rum)}”</p><p class='tip'>Unconfirmed</p></div>`).join('')+op.map(q=>`<div class='j'><h3>${esc(q.t)}</h3><div class='meta'><span>Rumour confirmed</span><span>${esc(q.place)}</span></div><p><button class='lnk' data-sel='${q.id}'>${S.done[q.id]?'Completed. View':'Take up the quest'}</button></p></div>`).join('')+(rs.length?'':`<p class='empty'>No rumours stir.</p>`)+`</div></details>`;
+}
+// Photographs are stored separately from progress in IndexedDB, not localStorage.
+// One image per completed quest entry (repeatable quests have separate entries).
+let photoDraft=null,photoDraftURL=null,photoObjectURLs=[];
+const PHOTO_DB='wayfarer-chronicle-photos';
+function photoDB(){return new Promise((resolve,reject)=>{if(!window.indexedDB)return reject(Error('Photo storage is not supported in this browser.'));const r=indexedDB.open(PHOTO_DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('photos'))r.result.createObjectStore('photos')};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error||Error('Photo storage unavailable'))})}
+async function photoOp(mode,key,value){const db=await photoDB();return new Promise((resolve,reject)=>{let result,settled=false;const finish=(error)=>{if(settled)return;settled=true;db.close();error?reject(error):resolve(result)};try{const tx=db.transaction('photos',mode==='get'||mode==='all'?'readonly':'readwrite'),store=tx.objectStore('photos');const req=mode==='get'?store.get(key):mode==='put'?store.put(value,key):mode==='delete'?store.delete(key):mode==='clear'?store.clear():store.getAllKeys();req.onsuccess=()=>{result=req.result};tx.oncomplete=()=>finish();tx.onerror=()=>finish(tx.error||Error('Photograph storage failed'));tx.onabort=()=>finish(tx.error||Error('Photograph storage was interrupted'))}catch(err){finish(err)}})}
+function photoKey(id,t){return t?'r:'+String(t):'q:'+id}
+function photoInput(key){return `<div class="photo-tools"><label class="photo-pick" for="photo-${esc(key)}">📷 ${key==='draft'?'Add quest photo':'Add / replace photo'}</label><input class="photo-input" id="photo-${esc(key)}" type="file" accept="image/*" capture="environment" data-photo-input="${esc(key)}">${key==='draft'?'<button type="button" class="lnk" data-photo-cancel="1" style="display:none" id="photo-cancel">Remove photo</button>':''}</div>`}
+function resetPhotoDraft(){photoDraft=null;if(photoDraftURL){URL.revokeObjectURL(photoDraftURL);photoDraftURL=null}}
+async function compressPhoto(file){if(!file||!file.type.startsWith('image/'))throw Error('Choose an image file.');if(file.size>25*1024*1024)throw Error('That image is too large (25 MB maximum).');const raw=URL.createObjectURL(file);try{const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(Error('Could not open this image.'));im.src=raw});const ratio=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.naturalWidth*ratio));cv.height=Math.max(1,Math.round(im.naturalHeight*ratio));cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);const blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.78));if(!blob)throw Error('Could not process this image.');return blob}finally{URL.revokeObjectURL(raw)}}
+function clearPhotoURLs(){photoObjectURLs.forEach(u=>URL.revokeObjectURL(u));photoObjectURLs=[]}
+let photoRenderVersion=0;
+async function hydratePhotos(){
+ const version=photoRenderVersion;
+ const targets=[...document.querySelectorAll('[data-photo-display], [data-photo-thumb]')];
+ const cached=new Map();
+ for(const el of targets){
+  const thumb=el.hasAttribute('data-photo-thumb');
+  const key=thumb?el.dataset.photoThumb:el.dataset.photoDisplay;
+  try{
+   if(!cached.has(key))cached.set(key,await photoOp('get',key));
+   const blob=cached.get(key);
+   if(!el.isConnected||version!==photoRenderVersion)continue;
+   if(blob){
+    const url=URL.createObjectURL(blob);photoObjectURLs.push(url);
+    if(thumb){el.classList.add('has-photo');el.innerHTML=`<img src="${url}" alt="Quest photograph thumbnail" loading="lazy">`}
+    else el.innerHTML=`<img class="memory-photo" src="${url}" alt="Photograph attached to this quest" data-photo-view="1"><div class="photo-tools"><button class="lnk" data-photo-delete="${esc(key)}">Remove photo</button></div>`;
+   }else if(thumb){el.classList.remove('has-photo');el.replaceChildren()}
+   else el.innerHTML='<span class="photo-note">No photo attached yet.</span>';
+  }catch(e){if(!thumb&&el.isConnected)el.innerHTML='<span class="photo-note">Photos unavailable in this browser.</span>'}
+ }
+}
+function showPhotoDraft(){const host=document.getElementById('photo-draft-view');if(!host)return;host.innerHTML=photoDraft?`<img class="photo-preview" src="${photoDraftURL}" alt="Photo ready to attach"><span class="photo-note">This photo will be attached when you seal the quest.</span>`:'';const cancel=document.getElementById('photo-cancel');if(cancel)cancel.style.display=photoDraft?'inline-block':'none'}
+function downloadJSON(data,filename){const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+async function exportAllBackup(){const keys=await photoOp('all'),photos=[];for(const key of keys){const blob=await photoOp('get',key);if(!blob)continue;const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('Could not read a photograph'));r.readAsDataURL(blob)});photos.push({key,data})}downloadJSON({format:'WL-COMPLETE-1',created:Date.now(),progress:saveCode(),photos,settings:JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(CFG).filter(([k])=>k!=='sm'))))},'wayward-complete-'+new Date().toISOString().slice(0,10)+'.json');return photos.length}
+function validPhotoEntries(entries){if(!Array.isArray(entries)||entries.length>2000)throw Error('Invalid photograph collection.');const out=[],seen=new Set();for(const entry of entries){if(!entry||typeof entry.key!=='string'||!(/^(q:[a-z0-9_-]+|r:[0-9]+)$/i.test(entry.key))||typeof entry.data!=='string'||!/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(entry.data))throw Error('Backup contains an invalid photograph.');if(entry.data.length>12*1024*1024)throw Error('A photograph exceeds the backup size limit.');if(seen.has(entry.key))throw Error('Backup contains duplicate photograph keys.');seen.add(entry.key);out.push(entry)}return out}
+async function restoreAllBackup(file){if(file.size>180*1024*1024)throw Error('Backup exceeds the 180 MB import limit.');const data=JSON.parse(await file.text());if(data.format!=='WL-COMPLETE-1')throw Error('Not a valid Wayward complete backup.');const parsed=readCode(data.progress);if(!parsed)throw Error('The progress data is invalid.');const entries=validPhotoEntries(data.photos);const images=[];for(const e of entries){const blob=await(await fetch(e.data)).blob();if(blob.type!=='image/jpeg'||blob.size>8*1024*1024)throw Error('Invalid photograph in backup.');images.push([e.key,blob])}return {parsed,images,settings:data.settings}}
+async function applyAllBackup(backup){const oldState=S,oldSettings=JSON.parse(JSON.stringify(CFG)),oldPhotos=[];const oldKeys=await photoOp('all');for(const key of oldKeys)oldPhotos.push([key,await photoOp('get',key)]);try{await photoOp('clear');for(const [key,blob] of backup.images)await photoOp('put',key,blob);const o=backup.parsed;S={done:o.S.done||{},perks:o.S.perks||{},rep:o.S.rep||{},rlog:(Array.isArray(o.S.rlog)?o.S.rlog:[]).filter(l=>l&&SK[l.sk]&&typeof l.x==='number'&&typeof l.t==='number'),seen:o.S.seen||{},cool:o.S.cool||{},enc:o.S.enc||null,achievements:o.S.achievements||{},equippedTitle:o.S.equippedTitle||'',destDraws:validDict(o.S.destDraws),destHistory:validDict(o.S.destHistory),destHub:DEST_HUBS[o.S.destHub]?o.S.destHub:'all'};syncAchievements(false);Q.forEach(q=>q.rep&&regen(q));save();if(backup.settings&&typeof backup.settings==='object'&&!Array.isArray(backup.settings)){for(const k of ['fx','snd','ui','hap','auto','theme','seasonal'])if(Object.prototype.hasOwnProperty.call(backup.settings,k))CFG[k]=backup.settings[k];cfgSave();applyTheme()}resetPhotoDraft();V.set=false;V.bk='';V.fullPending=null;V.tab='quests';render()}catch(err){S=oldState;save();Object.assign(CFG,oldSettings);cfgSave();try{await photoOp('clear');for(const [key,blob] of oldPhotos)if(blob)await photoOp('put',key,blob)}catch(e){throw Error('Restore failed and photograph rollback was interrupted. Your previous backup may be needed: '+err.message)}throw err}}
+function downloadPhotoBackup(){return photoOp('all').then(async keys=>{const photos=[];for(const key of keys){const blob=await photoOp('get',key);if(!blob)continue;const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(blob)});photos.push({key,data})}const data=JSON.stringify({format:'WL-PHOTOS-1',photos});const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='wayward-photos-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);toast('Photo backup ready',photos.length+' photographs exported. Keep this alongside your progress code.')})}
+async function restorePhotoBackup(file){if(file.size>180*1024*1024)throw Error('Photo backup exceeds the 180 MB limit.');const data=JSON.parse(await file.text());if(data.format!=='WL-PHOTOS-1')throw Error('Not a valid Wayward photo backup.');const entries=validPhotoEntries(data.photos);const images=[];for(const entry of entries){const blob=await(await fetch(entry.data)).blob();if(blob.type!=='image/jpeg'||blob.size>8*1024*1024)throw Error('Invalid photograph in backup.');images.push([entry.key,blob])}for(const [key,blob] of images)await photoOp('put',key,blob);return images.length}
+const QUEST_VARIATIONS={
+ rinn:['Ask what the locals would recommend.','Notice one detail that makes this place unique.','Choose a different seat and enjoy the view.'],
+ rfoot:['Look for three things you have never noticed before.','Pause to take in a view along the way.','Notice how the path has changed with the season.'],
+ rshop:['Look for an object with an unexpected story.','Find something made or written locally.','Notice a detail you might normally walk past.'],
+ rskill:['Try a different technique or approach.','Notice one small improvement since last time.','Finish by choosing one thing you enjoyed making.'],
+ rstill:['Notice the quietest sound you can hear.','Pay attention to the light and the changing sky.','Notice how you feel before and after the activity.']
+};
+function optionalVariation(q){if(!q.rep)return '';const options=QUEST_VARIATIONS[q.id];if(!options?.length)return '';const n=Math.max(0,Number(S.rep[q.id])||0);return `<div class="quest-variation"><strong>✧ A fresh perspective · Optional</strong><div>${esc(options[n%options.length])}</div></div>`}
+function chronicleEntries(){return [...Q.filter(q=>S.done[q.id]).map(q=>({id:q.id,title:q.t,place:q.place,sk:q.sk,...S.done[q.id],x:S.done[q.id].x||q.xp})),...S.rlog].sort((a,b)=>b.t-a.t)}
+function featuredMemory(entries){const eligible=entries.map((e,i)=>({...e,_index:i})).filter(e=>Number.isFinite(e.t)&&Date.now()-e.t>7*864e5);if(eligible.length<2)return '';const week=Math.floor((Date.now()-Date.UTC(2024,0,1))/(7*864e5));const e=eligible[((week%eligible.length)+eligible.length)%eligible.length];const key=photoKey(e.id||'',e.id&&Q.find(q=>q.id===e.id&&q.rep)?e.t:null);return `<div class="memory-feature"><h3>✧ From Your Travels</h3><button data-memory-open="${e._index}" aria-label="Open past adventure: ${esc(e.title)}"><span class="journal-thumb" data-photo-thumb="${esc(key)}" aria-hidden="true"></span><span class="memory-info"><strong>${esc(e.title)}</strong><small>${esc(e.d||new Date(e.t).toLocaleDateString('en-GB'))} · Revisit this memory</small></span></button></div>`}
+function showQuestCelebration({q,xp,skillUp,levelUp,unlocks}){const old=document.querySelector('.quest-celebration');if(old)old.remove();const layer=document.createElement('div');layer.className='quest-celebration';layer.setAttribute('role','presentation');const details=[levelUp?'✦ Adventure level '+levelUp+' reached':'',skillUp?'✦ '+esc(SK[q.sk].n)+' advanced to level '+skillUp:'',...unlocks.map(a=>'✦ '+esc(a.n)+(a.title?' · Title: '+esc(a.title):''))].filter(Boolean);layer.innerHTML=`<div class="quest-celebration-panel" role="dialog" aria-modal="true" aria-labelledby="quest-celebration-title"><div class="quest-celebration-seal" aria-hidden="true">✧</div><p class="tip">The Chronicle records your deed</p><h2 id="quest-celebration-title">Quest Fulfilled</h2><strong>${esc(q.t)}</strong><div class="celebration-xp">+${xp} ${esc(SK[q.sk].n)} XP</div>${details.length?`<div class="celebration-unlocks">${details.join('<br>')}</div>`:''}<button class="go" data-celebration-close="1">Continue your journey</button></div>`;document.body.appendChild(layer);layer.querySelector('button')?.focus();}
+function journal2(){
+ const it=chronicleEntries();
+ const rows=it.length?it.map((e,i)=>{const key=photoKey(e.id||"",e.id&&Q.find(q=>q.id===e.id&&q.rep)?e.t:null);return `<details class="journal-entry" ${V.journalExpanded===String(e.t)+'-'+i?'open':''}><summary><div class="journal-head"><span class="journal-thumb" data-photo-thumb="${esc(key)}" aria-hidden="true"></span><h3>${esc(e.title)}</h3><span class="journal-date">${esc(e.d||new Date(e.t).toLocaleDateString('en-GB'))}</span></div><div class="meta"><span>${SK[e.sk]?.n||'Adventure'}</span><span>${esc(e.place||'')}</span><span>${e.x} XP</span></div></summary><div class="journal-body"><div class="meta"><span>${gpsChronicleBadge(e)}</span></div>${e.n?`<p>“${esc(e.n)}”</p>`:''}<div data-photo-display="${esc(key)}"></div>${photoInput(key)}</div></details>`}).join(''):`<div class="empty">Your chronicle is empty. Seal a quest to write its first entry.</div>`;
+ const rs=it.length?(V.reset?`<p>Erase every completed quest? <button class="go" data-reset="yes">Erase chronicle</button> <button data-reset="no">Keep it</button></p>`:`<p><button data-reset="ask" class="tip">Erase chronicle</button></p>`):'';
+ return `<div style="max-width:700px;margin:0 auto"><h2 class="ci">Your Chronicle</h2><p class="tip">${it.length} recorded adventures · Tap an entry to unfold its memories and photographs.</p>${featuredMemory(it)}${rows}${rs}</div>`;
+}
+
+let saveWarningShown=false;
+function save(){try{localStorage.setItem("wl-v1",JSON.stringify(S));saveWarningShown=false;return true}catch(e){if(!saveWarningShown){saveWarningShown=true;setTimeout(()=>toast('Progress could not be saved','Browser storage is unavailable or full. Export a backup before closing this page.'),0)}return false}}
+// Persist the first set of destination cards after the save function is ready.
+if(Object.keys(S.destDraws).length)save();
+const V={tab:"quests",f:"all",sel:"shore",h:215,reset:false,th:"slate",skillView:"trees",achFilter:"all",qSearch:"",qStatus:"all",qDifficulty:"all",qLocation:"all",qSort:"default"};
+const xpOf=sk=>Q.filter(q=>S.done[q.id]&&(!sk||q.sk===sk)).reduce((a,q)=>a+(S.done[q.id].x||q.xp),0)+S.rlog.filter(l=>!sk||l.sk===sk).reduce((a,l)=>a+l.x,0);
+const lvl=x=>Math.floor(x/100)+1;
+// Adventure ranks: preserve the five original level milestones, then continue
+// with new ranks every two levels. Levels and XP requirements are unchanged.
+const ADVENTURE_RANKS=[
+ [1,"Wanderer"],[2,"Wayfarer"],[3,"Pathfinder"],[4,"Trailwarden"],[5,"Warden of the Bay"],
+ [7,"Coaststrider"],[9,"Keeper of the Paths"],[11,"Horizon Seeker"],
+ [13,"Wildland Scout"],[15,"Guardian of the Marches"],[17,"Stormward"],
+ [19,"Realmwalker"],[21,"Lorebound Explorer"],[23,"Champion of the Coast"],
+ [25,"Warden of the Wilds"],[28,"Legend of the Bay"],[32,"Mythic Wayfarer"],
+ [36,"Keeper of Horizons"],[40,"Eternal Wanderer"]
+];
+const adventureRank=level=>{
+ let title=ADVENTURE_RANKS[0][1];
+ for(const [min,name] of ADVENTURE_RANKS){if(level<min)break;title=name;}
+ return title;
+};
+const PERKS=[
+{id:"v1",sk:"vigour",n:"Hardy",d:"+20% Vigour experience",xp:.2},
+{id:"v2",sk:"vigour",n:"Far Wanderer",d:"+5 miles of map range",r:5},
+{id:"v3",sk:"vigour",n:"Windrunner",d:"+8 miles of map range",r:8},
+{id:"l1",sk:"lore",n:"Scholar",d:"+20% Lore experience",xp:.2},
+{id:"l2",sk:"lore",n:"Seer’s Eye",d:"+4 miles of map range",r:4},
+{id:"l3",sk:"lore",n:"Loremaster",d:"Unlocks the Parchment map"},
+{id:"c1",sk:"craft",n:"Diligent",d:"+20% Craft experience",xp:.2},
+{id:"c2",sk:"craft",n:"Hearthkeeper",d:"+10% experience on every quest"},
+{id:"c3",sk:"craft",n:"Steward",d:"A second bounty every day"},
+{id:"s1",sk:"spirit",n:"Calm Mind",d:"+20% Spirit experience",xp:.2},
+{id:"s2",sk:"spirit",n:"Moonlit Map",d:"Unlocks the Moonlit map"},
+{id:"s3",sk:"spirit",n:"Serenity",d:"+25% Spirit experience",xp:.25},
+{id:"f1",sk:"fellowship",n:"Friendly Face",d:"+20% Fellowship experience",xp:.2},
+{id:"f2",sk:"fellowship",n:"Companion",d:"+25% experience when a friend joins you"},
+{id:"f3",sk:"fellowship",n:"Hearth-friend",d:"+5 miles of map range",r:5}
+];
+// Existing perk identifiers and effects remain unchanged for backwards-compatible saves.
+const NEW_PERKS=[
+{id:"v4",sk:"vigour",n:"Trailblazer",d:"+10% experience on outdoor Vigour quests",outdoor:.10,tier:2,req:["v1"]},
+{id:"v5",sk:"vigour",n:"Enduring Spirit",d:"+15% experience on repeatable Vigour quests",repeat:.15,tier:3,req:["v4"]},
+{id:"v6",sk:"vigour",n:"Master of the Trail",d:"+3 miles of map range",r:3,tier:4,req:["v3","v5"]},
+{id:"l4",sk:"lore",n:"Curious Mind",d:"+10% experience on Lore quests at mapped locations",mapped:.10,tier:2,req:["l1"]},
+{id:"l5",sk:"lore",n:"Archivist",d:"+15% experience on repeatable Lore quests",repeat:.15,tier:3,req:["l4"]},
+{id:"l6",sk:"lore",n:"Keeper of Secrets",d:"+3 miles of map range",r:3,tier:4,req:["l3","l5"]},
+{id:"c4",sk:"craft",n:"Resourceful",d:"+10% experience on Craft quests at home",home:.10,tier:2,req:["c1"]},
+{id:"c5",sk:"craft",n:"Patient Hands",d:"+15% experience on repeatable Craft quests",repeat:.15,tier:3,req:["c4"]},
+{id:"c6",sk:"craft",n:"Master Artisan",d:"+10% experience on all Craft quests",xp:.10,tier:4,req:["c3","c5"]},
+{id:"s4",sk:"spirit",n:"Nature's Listener",d:"+10% experience on outdoor Spirit quests",outdoor:.10,tier:2,req:["s1"]},
+{id:"s5",sk:"spirit",n:"Still Waters",d:"+15% experience on repeatable Spirit quests",repeat:.15,tier:3,req:["s4"]},
+{id:"s6",sk:"spirit",n:"Sage of the Bay",d:"+10% experience on all Spirit quests",xp:.10,tier:4,req:["s3","s5"]},
+{id:"f4",sk:"fellowship",n:"Open Door",d:"+10% experience on Fellowship quests at home",home:.10,tier:2,req:["f1"]},
+{id:"f5",sk:"fellowship",n:"Good Company",d:"+15% experience on repeatable Fellowship quests",repeat:.15,tier:3,req:["f4"]},
+{id:"f6",sk:"fellowship",n:"Bondkeeper",d:"+10% experience on all Fellowship quests",xp:.10,tier:4,req:["f3","f5"]}
+];
+PERKS.forEach(p=>{p.tier=({1:1,2:2,3:3})[Number(p.id.slice(1))];p.req=Number(p.id.slice(1))===1?[]:[p.id[0]+(Number(p.id.slice(1))-1)]});
+PERKS.push(...NEW_PERKS);
+const has=id=>!!S.perks[id];
+const reach=()=>10+PERKS.filter(p=>has(p.id)).reduce((a,p)=>a+(p.r||0),0);
+const inRange=q=>q.b==null&&!q.ll||q.mi<=reach();
+const pts=sk=>lvl(xpOf(sk))-1-PERKS.filter(p=>p.sk===sk&&has(p.id)).length;
+const canBuy=p=>!has(p.id)&&pts(p.sk)>0&&lvl(xpOf(p.sk))>=p.tier+1&&(p.req||[]).every(has);
+const day=Math.floor(Date.now()/864e5);
+function bounties(){const o=Q.filter(q=>!S.done[q.id]&&inRange(q)&&vis(q));if(!o.length)return[];const out=[];for(let i=0;i<(has("c3")?2:1);i++){const q=o[(day*7+i*3)%o.length];if(!out.includes(q))out.push(q)}return out}
+const isB=q=>bounties().includes(q);
+function reward(q,fr){const a=1+PERKS.filter(p=>p.sk===q.sk&&has(p.id)).reduce((s,p)=>s+(p.xp||0)+(p.outdoor&&q.ll?p.outdoor:0)+(p.mapped&&q.ll?p.mapped:0)+(p.home&&!q.ll?p.home:0)+(p.repeat&&q.rep?p.repeat:0),0)+(has("c2")?.1:0)+(fr&&has("f2")?.25:0);return Math.round(q.xp*a*(isB(q)?2:1)*(q.ev?1.5:1))}
+const nd=f=>Q.filter(q=>S.done[q.id]&&f(q)).length;
+const FEATS=[
+["First Steps","Complete one quest",()=>nd(()=>1)>=1],
+["Bay Walker","Complete three quests out and about",()=>nd(q=>q.ll)>=3],
+["Swansea Bound","Complete two quests in Swansea",()=>nd(q=>q.ll&&q.ll[1]<-3.92&&q.ll[1]>-4.02)>=2],
+["Well Rounded","Level up all five skills",()=>Object.keys(SK).every(k=>lvl(xpOf(k))>1)],
+["Far Horizons","Complete a quest 12 miles or more away",()=>nd(q=>q.mi>=12)>=1],
+["Century","Earn 500 experience",()=>xpOf()>=500],
+["Regular","Complete five repeatable quests",()=>S.rlog.filter(l=>l.id!=="enc").length>=5]
+];
+// Achievements use the existing Feats as their first seven entries.
+const ACHIEVEMENTS=[
+...FEATS.map((f,i)=>({id:"legacy"+i,n:f[0],d:f[1],cat:"Milestones",test:f[2],goal:1,progress:()=>f[2]()?1:0})),
+{id:"quest10",n:"Ten Tales",d:"Complete ten distinct quests",cat:"Milestones",goal:10,progress:()=>nd(()=>true),title:"Taleweaver"},
+{id:"quest25",n:"A Life of Adventure",d:"Complete 25 distinct quests",cat:"Milestones",goal:25,progress:()=>nd(()=>true),title:"Seasoned Wanderer"},
+{id:"quest50",n:"The Long Road",d:"Complete 50 distinct quests",cat:"Milestones",goal:50,progress:()=>nd(()=>true)},
+{id:"xp1000",n:"A Thousand Stories",d:"Earn 1,000 experience",cat:"Milestones",goal:1000,progress:()=>xpOf(),title:"Keeper of Tales"},
+{id:"xp2500",n:"Living Legend",d:"Earn 2,500 experience",cat:"Milestones",goal:2500,progress:()=>xpOf(),title:"Living Legend"},
+{id:"repeat15",n:"Steady Footsteps",d:"Complete 15 repeatable quests",cat:"Milestones",goal:15,progress:()=>S.rlog.filter(l=>l.id!=="enc").length},
+{id:"perk5",n:"Student of the Five",d:"Learn at least one perk in each discipline",cat:"Milestones",goal:5,progress:()=>Object.keys(SK).filter(k=>PERKS.some(p=>p.sk===k&&has(p.id))).length,title:"Fivefold Student"},
+{id:"master1",n:"First Mastery",d:"Learn one mastery perk",cat:"Milestones",goal:1,progress:()=>NEW_PERKS.filter(p=>p.tier===4&&has(p.id)).length,title:"Master Wayfarer"},
+{id:"master3",n:"Three Disciplines",d:"Learn three mastery perks",cat:"Milestones",goal:3,progress:()=>NEW_PERKS.filter(p=>p.tier===4&&has(p.id)).length},
+{id:"coast5",n:"Friend of the Bay",d:"Complete five coastal adventures",cat:"Exploration",goal:5,progress:()=>nd(q=>q.ll&&q.ll[0]<51.60&&q.ll[1]<-3.77),title:"Friend of the Bay"},
+{id:"swansea5",n:"City Explorer",d:"Complete five Swansea-area quests",cat:"Exploration",goal:5,progress:()=>nd(q=>q.ll&&q.ll[1]<-3.92&&q.ll[1]>-4.02),title:"City Explorer"},
+{id:"far3",n:"Beyond the Horizon",d:"Complete three quests at least 12 miles away",cat:"Exploration",goal:3,progress:()=>nd(q=>q.mi>=12),title:"Far Wanderer"},
+{id:"outdoor10",n:"Open Skies",d:"Complete ten quests at mapped outdoor locations",cat:"Exploration",goal:10,progress:()=>nd(q=>!!q.ll)},
+{id:"gower3",n:"Gower Wanderer",d:"Complete three quests west of Swansea",cat:"Exploration",goal:3,progress:()=>nd(q=>q.ll&&q.ll[1]<-4.02),title:"Gower Wanderer"},
+{id:"dawn",n:"Dawnseeker",d:"Complete the Dawn Patrol encounter",cat:"Secrets",secret:true,goal:1,progress:()=>S.rlog.filter(l=>l.id==="wdawn").length,title:"Dawnseeker"},
+{id:"storm",n:"Stormwalker",d:"Complete the Storm Watch encounter safely indoors",cat:"Secrets",secret:true,goal:1,progress:()=>S.rlog.filter(l=>l.id==="wstorm").length,title:"Stormwalker"},
+{id:"night",n:"Night Watcher",d:"Complete the Night Watch encounter",cat:"Secrets",secret:true,goal:1,progress:()=>S.rlog.filter(l=>l.id==="wnight").length,title:"Night Watcher"},
+{id:"allmasters",n:"The Fivefold Path",d:"Master all five disciplines",cat:"Secrets",secret:true,goal:5,progress:()=>NEW_PERKS.filter(p=>p.tier===4&&has(p.id)).length,title:"The Fivefold"},
+{id:"allregions",n:"Across the Bay",d:"Complete quests in five different mapped areas",cat:"Secrets",secret:true,goal:5,progress:()=>{const a=new Set(Q.filter(q=>S.done[q.id]&&q.ll).map(q=>q.ll[1]<-4.02?"gower":q.ll[1]<-3.92?"swansea":q.ll[0]>51.64?"north":q.ll[1]>-3.77?"east":"bay"));return a.size},title:"Cartographer"}
+];
+const achEarned=a=>!!S.achievements[a.id]||(a.id.startsWith("legacy")&&a.progress()>=a.goal);
+function syncAchievements(notify=false){
+ S.achievements=S.achievements||{};const newly=[];
+ ACHIEVEMENTS.forEach(a=>{if(!S.achievements[a.id]&&a.progress()>=a.goal){S.achievements[a.id]={at:notify?Date.now():null};if(notify)newly.push(a)}});
+ if(newly.length){save();setTimeout(()=>toast("Deed remembered",newly.map(a=>a.n).join(", ")),550)}
+ if(S.equippedTitle&&!ACHIEVEMENTS.some(a=>a.title===S.equippedTitle&&achEarned(a)))S.equippedTitle="";
+}
+syncAchievements(false);
+function skills2(){
+ const switcher=`<div class="skillnav"><button data-skillview="trees" aria-pressed="${V.skillView!=="deeds"}">Skill Trees</button><button data-skillview="deeds" aria-pressed="${V.skillView==="deeds"}">Hall of Deeds</button></div>`;
+ if(V.skillView==="deeds"){
+  const total=ACHIEVEMENTS.filter(achEarned).length;
+  const filters=["all","Milestones","Exploration","Secrets"].map(f=>`<button data-achfilter="${f}" aria-pressed="${(V.achFilter||"all")===f}">${f==="all"?"All":f}</button>`).join("");
+  const cards=ACHIEVEMENTS.filter(a=>V.achFilter==="all"||!V.achFilter||a.cat===V.achFilter).map(a=>{const on=achEarned(a),hidden=a.secret&&!on,pr=Math.min(a.goal,a.progress());return `<div class="ft ${on?"on":""} ${hidden?"secret":""}"><b>${hidden?"✧ Undiscovered":esc(a.n)}</b><span>${hidden?"A secret deed awaits discovery.":esc(a.d)}</span><small>${on?"✦ Earned"+(S.achievements[a.id]?.at?" · "+new Date(S.achievements[a.id].at).toLocaleDateString("en-GB"):""):hidden?"???":pr+" / "+a.goal}${on&&a.title?" · Title: "+esc(a.title):""}</small></div>`}).join("");
+  const earnedTitles=[...new Set(ACHIEVEMENTS.filter(a=>a.title&&achEarned(a)).map(a=>a.title))];
+  return `<div>${switcher}<h2 class="ci">The Hall of Deeds</h2><p class="tip">${total} of ${ACHIEVEMENTS.length} deeds earned. Secrets reveal themselves when completed.</p><h3 class="ci">Your Honours</h3><p class="tip">Your adventure rank is determined by level. Equipped titles are cosmetic and grant no bonuses.</p><div class="titlelist"><button data-equip="" aria-pressed="${!S.equippedTitle}">No equipped title</button>${earnedTitles.map(t=>`<button data-equip="${esc(t)}" aria-pressed="${S.equippedTitle===t}">${esc(t)}</button>`).join("")}</div>${!earnedTitles.length?`<p class="tip">Earn a title-bearing deed to choose an honour.</p>`:""}<div class="achfilters">${filters}</div><div class="feats">${cards}</div></div>`;
+ }
+ return `<div>${switcher}<p class="tip">Your existing skills and learned perks are preserved. Each discipline now has two paths that meet at a mastery perk; all paths can eventually be learned.</p>`+Object.keys(SK).map(k=>{
+  const x=xpOf(k),l=lvl(x),pct=x%100,p=pts(k),perks=PERKS.filter(q=>q.sk===k);
+  const card=q=>{const o=has(q.id),b=canBuy(q),missing=(q.req||[]).filter(id=>!has(id)).map(id=>PERKS.find(t=>t.id===id)?.n||id);return `<button class="perk ${o?"own":b?"can":"no"} ${q.tier===4?"master":""}" ${b?`data-buy="${q.id}"`:"disabled"}><i></i><b>${esc(q.n)}</b><span>${esc(q.d)}</span><em>${o?"Learned":b?"Learn for 1 point":`Requires level ${q.tier+1}${missing.length?" · "+esc(missing.join(" & ")):""}`}</em></button>`};
+  return `<div class="sk"><div class="row"><h3>${SK[k].n}</h3><span>${rank(l)}, level ${l}${p?`, ${p} skill point${p>1?"s":""} to spend`:""}</span></div><p>${SK[k].d}</p><div class="bar"><i style="width:${pct}%"></i></div><p>${x} experience, ${100-pct} to the next level</p><div class="branchgrid"><div class="branchcap">I · Foundation</div>${card(perks[0])}<div class="branchcap">II · Choose a path</div>${card(perks[1])}${card(perks[3])}<div class="branchcap">III · Deepen your path</div>${card(perks[2])}${card(perks[4])}<div class="branchcap">IV · Mastery</div>${card(perks[5])}</div></div>`;
+ }).join("")+"</div>";
+}
+function mapv(){
+ const P=c=>[(c[1]+4.36)/.7*900,(51.7-c[0])/.24*500],h=P(HOME),R=reach()*30.2,sq=Q.find(x=>x.id===V.sel);
+ const d=COAST.map((c,i)=>(i?"L":"M")+P(c).map(n=>n.toFixed(0)).join(" ")).join("")+"Z";
+ const T=(c,t)=>{const p=P(c);return `<text class="twn" x="${p[0].toFixed(0)}" y="${p[1].toFixed(0)}">${t}</text>`};
+ const pins=Q.filter(q=>q.ll&&vis(q)).sort((a,b)=>(a.id===V.sel)-(b.id===V.sel)).map(q=>{
+  const p=P(q.ll),dn=S.done[q.id],lk=!inRange(q)&&!dn,on=q.id===V.sel;
+  const completed=Boolean(dn);
+  return `<g class="pin${completed?" dn visited":""}${lk?" lk":""}${on?" on":""}" data-m="${q.id}" tabindex="0" role="button" aria-label="${esc(q.t)}${completed?' — completed':''}" transform="translate(${p[0].toFixed(0)} ${p[1].toFixed(0)})"><circle r="18" fill="transparent"/>${on?'<circle class="selection-ring" r="15"/>':''}${completed?'<circle class="seal-ring" r="9"/><text class="seal-check" y="4.5">✓</text>':lk?`<text class="q2" y="6">?</text>`:`<rect x="-6" y="-6" width="12" height="12" transform="rotate(45)"/>`}${on?`<text class="lb" y="-19">${esc(q.place)}</text>`:""}</g>`}).join("");
+ const rt=sq&&sq.ll&&inRange(sq)?`<line class="rt glow" x1="${h[0].toFixed(0)}" y1="${h[1].toFixed(0)}" x2="${P(sq.ll)[0].toFixed(0)}" y2="${P(sq.ll)[1].toFixed(0)}"/><line class="rt" x1="${h[0].toFixed(0)}" y1="${h[1].toFixed(0)}" x2="${P(sq.ll)[0].toFixed(0)}" y2="${P(sq.ll)[1].toFixed(0)}"/>`:"";
+ const tp=sq&&sq.ll&&inRange(sq)?trip(sq):null;
+ const pill=tp?`<g transform="translate(${((h[0]+P(sq.ll)[0])/2).toFixed(0)} ${((h[1]+P(sq.ll)[1])/2-22).toFixed(0)})"><rect class="pill" x="-40" y="-14" width="80" height="28" rx="14"/><svg class="ic" x="-31" y="-8" width="16" height="16" viewBox="0 0 16 16">${ICON[tp.icon]}</svg><text class="lb" x="-12" y="5">${tp.m} min</text></g>`:"";
+ const th=[["slate","Slate",1],["parch","Parchment",has("l3")],["moon","Moonlit",has("s2")]].filter(t=>t[2]);
+ const cur=th.some(t=>t[0]===V.th)?V.th:"slate";
+ const info=sq?`<div class="detail"><h2>${esc(sq.t)}</h2>${S.done[sq.id]?'<p class="map-visited-note">✦ Recorded in your Chronicle</p>':''}<div class="meta"><span>${esc(sq.place)}</span>${sq.mi?`<span>${sq.mi} miles as the crow flies</span>`:""}<span>${inRange(sq)?reward(sq)+" experience":"Beyond your range"}</span>${tp?`<span>${tdesc(tp)}</span>`:""}</div><p style="margin-top:12px"><button class="go" data-sel="${sq.id}">Open quest</button></p></div>`:"";
+ const mapped=Q.filter(q=>q.ll&&vis(q));
+ const visited=mapped.filter(q=>S.done[q.id]).length;
+ const legend=`<div class="map-legend" aria-label="Map symbol key"><span class="map-legend-item"><span class="map-symbol visited" aria-hidden="true">✓</span>Visited</span><span class="map-legend-item"><span class="map-symbol" aria-hidden="true"></span>Unvisited</span><span class="map-legend-item"><span class="map-symbol unknown" aria-hidden="true">?</span>Undiscovered</span><span class="map-legend-count">${visited} of ${mapped.length} mapped quests visited</span></div>`;
+ return `${th.length>1?`<div class="chips" aria-label="Map appearance">${th.map(t=>`<button data-th="${t[0]}" aria-pressed="${cur===t[0]}">${t[1]}</button>`).join("")}</div>`:""}${legend}<div class="mapw"><div class="map" data-th="${cur}"><svg viewBox="0 0 900 500" role="img" aria-label="Map of Swansea Bay with quest locations"><rect class="lnd" width="900" height="500"/><path class="sea" d="${d}"/><defs><filter id="gl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter><mask id="fg"><rect width="900" height="500" fill="#fff"/><circle cx="${h[0].toFixed(0)}" cy="${h[1].toFixed(0)}" r="${R.toFixed(0)}" fill="#000"/></mask></defs><rect class="fog" width="900" height="500" mask="url(#fg)"/><circle class="ring" cx="${h[0].toFixed(0)}" cy="${h[1].toFixed(0)}" r="${R.toFixed(0)}"/>${T([51.532,-3.9],"Swansea Bay")}${T([51.6,-4.2],"Gower")}${T([51.633,-3.945],"Swansea")}${T([51.673,-3.82],"Neath")}${rt}${pill}${pins}<g transform="translate(${h[0].toFixed(0)} ${h[1].toFixed(0)})"><path class="hm" d="M-9 1L0-8L9 1H6V8H-6V1Z"/><text class="lb" x="14" y="5">Home</text></g></svg></div></div>${info}<p class="tip">Dashed ring: ${reach()}-mile exploration range. Beyond-range quests remain in the fog until you learn range perks. Locations are approximate.</p>`;
+}
+const rank=l=>RANKS[Math.min(l-1,RANKS.length-1)];
+const card=h=>DIR[Math.round((((h%360)+360)%360)/45)%8];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function plate(){
+  const t=xpOf(),L=Math.floor(t/250)+1,pct=((t%250)/250)*100;
+  document.getElementById("plate").innerHTML=`<div class="ci">Level ${L}, ${adventureRank(L)}</div><div class="bar"><i style="width:${pct}%"></i></div><small>${t} experience, ${250-(t%250)} to the next level</small>`;
+}
+function compass(){
+  const h=V.h;let t="";
+  for(let a=Math.ceil((h-75)/5)*5;a<=h+75;a+=5){
+    const x=50+(a-h)/150*100,m=((a%360)+360)%360;
+    const big=m%45===0,mid=m%15===0;
+    t+=`<i class="tk ${big?"b":mid?"m":""}" style="left:${x}%"></i>`;
+    if(big)t+=`<span class="cd" style="left:${x}%">${DIR[m/45]}</span>`;
+  }
+  Q.filter(q=>q.b!=null&&!S.done[q.id]&&inRange(q)&&vis(q)).forEach(q=>{
+    const d=((q.b-h+540)%360)-180;
+    if(Math.abs(d)<=75)t+=`<button class="mk ${q.id===V.sel?"on":""}" style="left:${50+d/150*100}%" data-q="${q.id}" aria-label="${esc(q.place)}"><b></b><span>${esc(q.place)}</span></button>`;
+  });
+  t+=`<button class="cbtn cl" data-turn="-15" aria-label="Turn left">&#9664;</button><button class="cbtn cr" data-turn="15" aria-label="Turn right">&#9654;</button><div class="caret"></div>`;
+  const q=Q.find(x=>x.id===V.sel);
+  const near=q&&q.b!=null?`${esc(q.t)}, ${q.mi} miles away`:"Pick a quest to see where it lies";
+  document.getElementById("compass").innerHTML=`<div class="compass" tabindex="0" aria-label="Compass">${t}</div><div class="read"><span>Facing ${card(h)}, ${Math.round(((h%360)+360)%360)} degrees from Aberavon</span><span>${near}</span></div>`;
+}
+function nav(){
+  const T=[["quests","Quests"],["map","Map"],["skills","Skills"],["journal","Chronicle"]];
+  document.getElementById("nav").innerHTML=T.map(([k,n])=>`<button data-tab="${k}" aria-current="${V.tab===k}">${n}</button>`).join("");
+}
+// GPS is requested only when the user seals a location-specific quest.
+// Quest coordinates are approximate centres, not proof that objectives were performed.
+const GPS_TEST={enabled:false,scenario:'near'}; // Session-only; never included in saves or backups.
+function gpsRadius(q){
+ if(!q||!Array.isArray(q.ll)||q.ll.length!==2||q.place==='At home')return 0;
+ if(q.destType)return 600; // Curated venue positions are approximate; GPS remains mandatory.
+ const broad=/beach|bay|prom|forest|park|gardens|reserve|dunes|valley|coast|cliffs|point|around|afan|sker|worm|kenfig|mumbles/i.test(q.place);
+ return broad?600:250;
+}
+function gpsDistance(a,b){const r=6371000,lat1=a[0]*Math.PI/180,lat2=b[0]*Math.PI/180,dlat=(b[0]-a[0])*Math.PI/180,dlon=(b[1]-a[1])*Math.PI/180;const x=Math.sin(dlat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dlon/2)**2;return 2*r*Math.atan2(Math.sqrt(x),Math.sqrt(1-x))}
+function gpsMessage(e){if(!e)return 'Location could not be determined.';if(e.code===1)return 'Location permission was denied. Enable location access for this page and try again.';if(e.code===2)return 'Your device could not determine its position. Try outdoors with location services enabled.';if(e.code===3)return 'Location lookup timed out. Try again where GPS reception is stronger.';return e.message||'Location verification failed.'}
+async function verifyQuestGPS(q){
+ const radius=gpsRadius(q);if(!radius)return {status:'not-required'};
+ if(GPS_TEST.enabled){
+  if(GPS_TEST.scenario==='denied')throw Error('Test: location permission denied.');
+  if(GPS_TEST.scenario==='poor')throw Error('Test: GPS accuracy is too low (±800 m).');
+  if(GPS_TEST.scenario==='far')throw Error('Test: you are 2 km away, outside the '+radius+' m quest area.');
+  return {status:'simulated',distance:Math.min(120,radius/2),accuracy:12,radius};
+ }
+ if(!window.isSecureContext)throw Error('GPS needs a secure HTTPS page (or localhost). Opening an HTML file directly may not support location access.');
+ if(!navigator.geolocation)throw Error('This browser does not support location services.');
+ let pos;try{pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:18000,maximumAge:0}))}catch(e){throw Error(gpsMessage(e))}
+ const {latitude,longitude,accuracy}=pos.coords;
+ if(![latitude,longitude,accuracy].every(Number.isFinite))throw Error('Invalid GPS coordinates received.');
+ const distance=gpsDistance([latitude,longitude],q.ll);
+ const maxAccuracy=Math.min(120,radius/2);
+ if(accuracy>maxAccuracy)throw Error('GPS accuracy is only ±'+Math.round(accuracy)+' m. For this quest it must be within ±'+Math.round(maxAccuracy)+' m. Move to an open area and retry.');
+ if(distance+accuracy>radius)throw Error('You are approximately '+Math.round(distance)+' m from the quest centre (GPS ±'+Math.round(accuracy)+' m). You must be confidently within '+radius+' m to seal this quest.');
+ return {status:'verified',distance:Math.round(distance),accuracy:Math.round(accuracy),radius};
+}
+function gpsQuestPanel(q){return gpsRadius(q)?`<div class="gps-quest-tag"><span aria-label="Location bound quest">📍 Location Bound Quest</span><div class="gps-result" id="gps-result" role="status" aria-live="polite" hidden></div></div>`:''}
+function gpsChronicleBadge(e){return e.gps==='verified'?`<span class="gps-verified">📍 Location verified${Number.isFinite(e.gpsDistance)?' · '+Math.round(e.gpsDistance)+' m':''}</span>`:e.gps==='simulated'?'<span class="gps-alert">🧪 Simulated location (test)</span>':e.gps==='not-required'?'<span>Location not required</span>':'<span>Historical entry · location not verified</span>'}
+// Plain-language search aliases for the seven destination-based repeatables.
+// Keep these independent of the currently drawn venue, so a search for "pub"
+// still finds the Tavern quest even when its current venue has a different name.
+const DEST_SEARCH_TERMS={
+ tavern:'pub pubs bar bars drink drinks drinking tavern ale beer social nightlife',
+ cafe:'cafe café cafes cafés coffee tea hot chocolate drink drinks brunch breakfast',
+ pages:'book books bookshop bookstore library libraries reading literature',
+ market:'shop shops shopping store stores retail market markets independent boutique',
+ heritage:'history historical historic heritage landmark landmarks museum museums castle ruins culture',
+ table:'food foods eat eating dining dinner lunch restaurant restaurants takeaway meal meals cuisine',
+ wild:'walk walking hike hiking trail trails nature outdoors park parks beach coast coastal woodland forest scenery'
+};
+function questSearchText(q){
+ const destination=q.destType?destinationQuest(q):null;
+ return [q.t,q.place,q.story,q.tip,q.destType&&DEST_SEARCH_TERMS[q.destType],destination?.name,destination?.address,destination&&DEST_HUBS[destination.hub]].filter(Boolean).join(' ').toLocaleLowerCase();
+}
+// Surface only genuinely available time/weather quests and unfinished seasonal deeds.
+// Conditions remain authoritative: this board never bypasses cooldowns or quest visibility.
+function momentBoard(){
+ const now=Date.now(),entries=[];
+ for(const q of Q){
+  if(!q.win||!vis(q)||S.done[q.id]||!inRange(q)||(q.rep&&!cool(q.id)))continue;
+  const weather=/^(wrain|wstorm|wsnow|wfog|wclear|wwind|wcold)$/.test(q.id);
+  entries.push({q,kind:weather?'Weather':'Time',weight:weather?0:q.id==='wgold'||q.id==='wdawn'?2:4,detail:q.win});
+ }
+ for(const e of EVENTS){
+  const active=evKey(e);if(!active)continue;
+  e.q.forEach((original,i)=>{
+   const q=Q.find(x=>x.id===e.id+i+'-'+active.y);
+   if(q&&!S.done[q.id]&&vis(q)&&inRange(q))entries.push({q,kind:'Seasonal',weight:active.left<=3?1:3,detail:active.left<=1?'Ends soon':active.left+' days left'});
+  });
+ }
+ entries.sort((a,b)=>a.weight-b.weight||a.q.t.localeCompare(b.q.t));
+ const featured=entries.slice(0,3);
+ const cards=featured.map(o=>`<button type="button" class="moment-card" data-sel="${esc(o.q.id)}"><span class="moment-kind">${o.kind}</span><strong>${esc(o.q.t)}</strong><small>${esc(o.detail)} · ${reward(o.q)} XP · View quest →</small></button>`).join('');
+ const soon=[];
+ const sn=sunInfo(),sunStart=sn.set-54e5,until=sunStart-now;
+ const dusk=Q.find(q=>q.id==='wgold');
+ if(dusk&&cool('wgold')&&until>0&&until<=90*6e4){
+  soon.push(`Golden Hour begins around ${tm(new Date(sunStart))}`);
+ }
+ // Events are anchored to calendar dates; show only those starting in the next week.
+ for(const e of EVENTS){
+  if(evKey(e))continue;
+  let next=null;
+  for(const year of [new Date().getFullYear(),new Date().getFullYear()+1]){
+   const start=new Date(year,e.from[0]-1,e.from[1]);
+   if(start>now&&(!next||start<next))next=start;
+  }
+  if(!next)continue;
+  const days=Math.ceil((next-now)/864e5);
+  if(days>=1&&days<=7)soon.push(`${e.n} begins ${next.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}`);
+ }
+ if(!featured.length&&!soon.length)return '';
+ return `<section class="moment-board" aria-label="Adventures of the moment"><div class="moment-head"><span class="ci">✦ ${featured.length?'Adventures of the Moment':'Coming Soon'}</span>${featured.length?'<small>Fleeting opportunities</small>':''}</div>${featured.length?`<div class="moment-list">${cards}</div>`:''}${soon.length?`<p class="moment-note">${featured.length?'Coming soon · ':''}${esc(soon.slice(0,2).join(' · '))}</p>`:''}</section>`;
+}
+function quests(){
+  const fs=[["all","All"],...Object.keys(SK).map(k=>[k,SK[k].n])];
+  const term=(V.qSearch||'').trim().toLocaleLowerCase();
+  let list=Q.filter(q=>(V.f==='all'||q.sk===V.f)&&vis(q)&&(!term||questSearchText(q).includes(term))&&(V.qStatus==='all'||(V.qStatus==='completed'?!!S.done[q.id]:V.qStatus==='available'?!S.done[q.id]&&inRange(q):!S.done[q.id]&&!inRange(q)))&&(V.qDifficulty==='all'||q.diff===V.qDifficulty)&&(V.qLocation==='all'||(V.qLocation==='bound'?!!gpsRadius(q):!gpsRadius(q))));
+  if(V.qSort==='name')list.sort((a,b)=>a.t.localeCompare(b.t));
+  else if(V.qSort==='xp')list.sort((a,b)=>reward(b)-reward(a));
+  else if(V.qSort==='distance')list.sort((a,b)=>(a.mi??999)-(b.mi??999));
+  else list=[...list.filter(q=>!S.done[q.id]&&inRange(q)),...list.filter(q=>!S.done[q.id]&&!inRange(q)),...list.filter(q=>S.done[q.id])];
+  const q=Q.find(x=>x.id===V.sel)||list[0];
+  const option=(key,values)=>`<select data-qfilter="${key}" aria-label="${key}">${values.map(([v,label])=>`<option value="${v}" ${V[key]===v?'selected':''}>${label}</option>`).join('')}</select>`;
+  const finder=`<div class="quest-finder"><input class="field" type="search" id="quest-search" placeholder="Search quests, food, pubs, walks…" aria-label="Search quests" value="${esc(V.qSearch||'')}"><div class="quest-filter-row">${option('qStatus',[['all','Any status'],['available','Available'],['locked','Beyond range'],['completed','Completed']])}${option('qDifficulty',[['all','Any difficulty'],['Easy','Easy'],['Moderate','Moderate'],['Hard','Hard']])}${option('qLocation',[['all','Any location'],['bound','Location bound'],['free','Anywhere']])}${option('qSort',[['default','Suggested order'],['name','Name A–Z'],['distance','Closest first'],['xp','Highest XP']])}<button class="lnk" data-qclear="1">Clear</button></div><div class="quest-filter-count">${list.length} matching quest${list.length===1?'':'s'}</div></div>`;
+  const chips=fs.map(([k,n])=>`<button data-f="${k}" aria-pressed="${V.f===k}">${n}</button>`).join("");
+  const mk=x=>`<button class="q ${x.id===V.sel?"on":""} ${S.done[x.id]?"dn":""} ${!inRange(x)&&!S.done[x.id]?"lk":""}" data-sel="${x.id}"><span class="t">${esc(x.t)}</span><span class="s">${esc(x.place)}${S.done[x.id]?", completed":!inRange(x)?", beyond your range":isB(x)?", Bounty · 2× XP":lateq(x)?", dusk looms":x.win?", "+x.win:""}</span></button>`;
+  const items=list.filter(x=>!S.done[x.id]).map(mk).join("")||(list.some(x=>S.done[x.id])?`<p class="tip">Matching completed deeds are listed below.</p>`:`<p class="tip">No matching quests. Try adjusting the filters.</p>`),dl=list.filter(x=>S.done[x.id]),dsec=dl.length?`<button class="dnh" data-dn="1" aria-expanded="${!!V.dn||V.qStatus==='completed'}">Completed deeds (${dl.length}) ${V.dn?"&#9652;":"&#9662;"}</button>${V.dn||V.qStatus==='completed'?dl.map(mk).join(""):""}`:"";
+  let d="";
+  if(q){
+    const done=S.done[q.id];
+    d=`<div class="detail"><h2>${esc(q.t)}</h2>
+    <div class="quest-summary"><span>${SK[q.sk].n}</span><span>${q.diff}</span><span class="quest-xp">${reward(q)} XP${isB(q)?' · Bounty':''}</span></div>
+    <p class="tip">${esc(q.place)}</p>
+    <details class="quest-more"><summary>Journey details</summary><div class="meta">${q.mi?`<span>${q.mi} miles as the crow flies</span><span>${tdesc(trip(q))}</span>`:""}${q.win?`<span>${esc(q.win)}</span>`:""}<span>${esc(CALL[q.sk])}</span></div>${q.ll&&!q.destType?`<div class="quest-actions"><button class="go" data-map="${q.id}">Open map</button><a class="quest-navigate" href="${mapsCoordinatesUrl(q.ll)}" target="_blank" rel="noopener noreferrer" aria-label="View ${esc(q.t)} location on Google Maps">↗ View on Maps</a></div>`:""}</details>
+    <div class="rule"><i></i></div>
+    <p>${esc(q.story)}</p>${destinationPanel(q)}
+    <ul class="obj">${q.steps.map(s=>`<li><label><input type="checkbox">${esc(s)}</label></li>`).join("")}</ul>
+    <p class="tip">${esc(q.tip)}</p>${optionalVariation(q)}${dayWarn(q)}${tideNote(q)}
+    <div class="rule"><i></i></div>
+    ${!inRange(q)?`<p>This lies beyond your range of ${reach()} miles. Learn range perks in the Skills tab to explore further.</p>`:done?`<p>Completed on ${esc(done.d)}.${done.n?` “${esc(done.n)}”`:""}</p><div data-photo-display="${photoKey(q.id)}"></div>${photoInput(photoKey(q.id))}`:`<label for="note">Inscribe a line in your chronicle (optional)</label><input class="field" id="note" maxlength="200" placeholder="What did you notice?">${has("f2")?`<label><input type="checkbox" id="fr"> A friend joined me (+25%)</label><br><br>`:""}${photoInput("draft")}<div id="photo-draft-view"></div>${gpsQuestPanel(q)}<button class="go" data-done="${q.id}">Seal the quest</button>`}
+    </div>`;
+  }else d=`<div class="detail empty">No quests here yet.</div>`;
+  return momentBoard()+heralds()+tidings()+rumours()+`<div class="split"><div><div class="chips">${chips}</div>${finder}<div class="list">${items}</div>${dsec?`<div class="dlist">${dsec}</div>`:""}</div><div class="dw${V.open?" open":""}"><button class="back" data-close="1">Back to the list</button>${d}</div></div>`;
+}
+function skills(){
+  return `<div>`+Object.keys(SK).map(k=>{
+    const x=xpOf(k),l=lvl(x),pct=x%100;
+    return `<div class="sk"><div class="row"><h3>${SK[k].n}</h3><span>${rank(l)}, level ${l}</span></div><p>${SK[k].d}</p><div class="bar"><i style="width:${pct}%"></i></div><p>${x} experience, ${100-pct} to the next level</p></div>`;
+  }).join("")+`</div>`;
+}
+document.addEventListener('toggle',e=>{if(e.target.matches?.('.journal-entry')){const entries=[...document.querySelectorAll('.journal-entry')];const i=entries.indexOf(e.target);const row=e.target.querySelector('summary');if(i>=0){const all=[...Q.filter(q=>S.done[q.id]).map(q=>({...S.done[q.id]})),...S.rlog].sort((a,b)=>b.t-a.t);if(e.target.open&&all[i])V.journalExpanded=String(all[i].t)+'-'+i;else if(!e.target.open)V.journalExpanded=null;}}},true);
+function render(){
+  if(V.tab==='rumours')V.tab='quests'; // Compatibility with older navigation state.
+  syncAchievements(false);plate2();hud();nav();
+  photoRenderVersion++;clearPhotoURLs();document.getElementById("app").innerHTML=V.tab==="quests"?quests():V.tab==="map"?heralds()+mapv():V.tab==="skills"?skills2():journal2();hydratePhotos();showPhotoDraft();
+}
+function toast(a,b){
+  const t=document.getElementById("toast");
+  t.innerHTML=`<div class="ci">${a}</div><div>${b}</div>`;
+  t.classList.add("show");clearTimeout(toast.k);
+  toast.k=setTimeout(()=>t.classList.remove("show"),3800);
+}
+function turn(n){V.h=((V.h+n)%360+360)%360;compass()}
+document.addEventListener('keydown',e=>{const pin=e.target.closest?.('.pin[data-m]');if(pin&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pin.click()}});
+const sealingQuests=new Set();
+const WELCOME_KEY='wl-welcome-v1';
+let welcomeShown=false;
+function showWelcome(force=false){
+ if(welcomeShown)return;
+ if(!force){
+  try{if(localStorage.getItem(WELCOME_KEY)==='seen'||HAD_LEDGER_ON_LOAD)return}catch(e){if(HAD_LEDGER_ON_LOAD)return}
+ }
+ const root=document.getElementById('welcome-root');if(!root)return;
+ welcomeShown=true;
+ root.innerHTML=`<div class="welcome-layer"><section class="welcome-panel" role="dialog" aria-modal="true" aria-labelledby="welcome-title" aria-describedby="welcome-description"><div class="welcome-seal" aria-hidden="true">✧</div><p class="tip">A new chapter begins</p><h2 id="welcome-title">Welcome, Wayfarer</h2><p id="welcome-description">The world beyond your doorstep is full of small adventures. Choose a quest, explore at your own pace, and let your Chronicle tell the story.</p><p class="tip">Earn experience as you go. Some adventures appear only with the weather, the hour or the season. There are no streaks and no deadlines.</p><button class="go" data-welcome-start="1">Begin your journey</button></section></div>`;
+ root.querySelector('[data-welcome-start]')?.focus();
+}
+function dismissWelcome(){
+ if(!welcomeShown)return;
+ welcomeShown=false;
+ document.getElementById('welcome-root').innerHTML='';
+ try{localStorage.setItem(WELCOME_KEY,'seen')}catch(e){}
+ document.querySelector('#nav button')?.focus();
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-welcome-start]'))dismissWelcome()});
+let resetInProgress=false;
+async function eraseLedgerData(){
+ if(resetInProgress)return false;
+ resetInProgress=true;
+ try{
+  // Play the original ledger-cracking effect before clearing data.
+  await new Promise(resolve=>crack(resolve));
+  // Finish the IndexedDB transaction and verify that no stored photo keys remain.
+  await photoOp('clear');
+  const remaining=await photoOp('all');
+  if(remaining.length)throw Error(remaining.length+' photographs remain in storage.');
+  resetPhotoDraft();
+  S={done:{},perks:{},rep:{},rlog:[],seen:{},achievements:{},equippedTitle:"",destDraws:{},destHistory:{},destHub:"all"};
+  Q.forEach(q=>q.rep&&regen(q));
+  const saved=save();
+  V.wipe=false;V.reset=false;V.set=false;V.tab='quests';V.dn=false;V.fpick=null;V.fmsg='';
+  render();
+  if(!saved){toast('Reset partially completed','Photographs were deleted, but progress could not be saved. Check browser storage before continuing.');return false}
+  toast('Your journey begins anew','Progress and stored photographs have been erased.');
+  showWelcome(true);
+  return true;
+ }catch(err){
+  toast('Reset could not finish','Photographs could not be confirmed deleted. Your progress was kept. '+(err.message||''));
+  return false;
+ }finally{resetInProgress=false}
+}
+
+document.addEventListener("click",async e=>{
+  const g=s=>e.target.closest(s);
+  let el;
+  if(CFG.ui&&e.target.closest&&e.target.closest('button'))sfx('tick');
+  const sg=e.target.closest?.('.settings-group');if(sg){const groups=[...document.querySelectorAll('.settings-group')];const idx=groups.indexOf(sg);V.settingsGroup=['appearance','skies','records','developer','danger'][idx]||V.settingsGroup;}
+
+  if(el=g('[data-celebration-close]')){document.querySelector('.quest-celebration')?.remove();return}
+  if(el=g('[data-memory-open]')){const i=Number(el.dataset.memoryOpen),entries=document.querySelectorAll('.journal-entry'),target=entries[i];if(target){target.open=true;target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});target.querySelector('summary')?.focus()}return}
+  if(el=g('[data-photo-view]')){const img=el;const layer=document.createElement('div');layer.className='photo-lightbox';layer.innerHTML='<button type="button" aria-label="Close photograph">Close ✕</button>';const large=document.createElement('img');large.src=img.src;large.alt=img.alt;layer.appendChild(large);layer.addEventListener('click',()=>layer.remove());document.body.appendChild(layer);return}
+  if(el=g('[data-photo-delete]')){if(!confirm('Remove this photograph from the Chronicle?'))return;try{await photoOp('delete',el.dataset.photoDelete);toast('Photograph removed','The quest record remains unchanged.');render()}catch(err){toast('Could not remove photo',err.message)}return}
+  if(el=g('[data-photo-cancel]')){resetPhotoDraft();showPhotoDraft();return}
+  if(el=g('[data-full-export]')){el.disabled=true;try{const count=await exportAllBackup();toast('Complete backup downloaded','Progress and '+count+' photographs included.')}catch(err){toast('Backup failed',err.message)}finally{el.disabled=false}return}
+  if(el=g('[data-full-import]')){document.getElementById('full-backup-input')?.click();return}
+  if(el=g('[data-dest-reroll]')){if(sealingQuests.size)return;const type=el.dataset.destReroll;if(DEST_TYPES[type]){drawDestination(type,true);const q=Q.find(x=>x.destType===type);if(q)regen(q);save();render()}return}
+  if(el=g('[data-qclear]')){V.qSearch='';V.qStatus='all';V.qDifficulty='all';V.qLocation='all';V.qSort='default';return render()}
+  if(el=g('[data-photo-export]')){try{await downloadPhotoBackup()}catch(err){toast('Photo backup failed',err.message)}return}
+  if(el=g('[data-photo-import]')){document.getElementById('photo-backup-input')?.click();return}
+
+  if(el=g('[data-season-test]')){const v=el.dataset.seasonTest;if(['auto','spring','summer','autumn','winter'].includes(v)){SEASON_TEST=v;V.settingsGroup='developer';applySeason();render()}return}
+  if(el=g('[data-gpstoggle]')){GPS_TEST.enabled=!GPS_TEST.enabled;return render()}
+  if(el=g('[data-gpstest]')){GPS_TEST.scenario=el.dataset.gpstest;return render()}
+  // Close Settings only when the shaded backdrop itself is clicked; clicks inside the panel remain interactive.
+  if(V.set && e.target === document.querySelector('#modal .mod[data-cset]')){V.set=false;V.wipe=false;return render()}
+  if(el=g('[data-set]')){V.set=el.dataset.set==='1';V.wipe=false;return render()}
+  if(el=g('[data-map]')){V.sel=el.dataset.map;V.tab='map';V.open=false;render();requestAnimationFrame(()=>{const mw=document.querySelector('.mapw'),q=Q.find(x=>x.id===V.sel);if(mw){mw.scrollIntoView({block:'center'});const sv=mw.querySelector('svg');if(sv&&q&&q.ll)mw.scrollLeft=(((q.ll[1]+HOME[1])/2+4.36)/.7)*sv.clientWidth-mw.clientWidth/2}});return}
+  if(el=g('[data-cfg]')){const k=el.dataset.cfg;CFG[k]=!CFG[k];cfgSave();if(k==='snd'&&CFG.snd)sfx('perk');if(k==='hap'&&CFG.hap)hap(40);if(k==='seasonal')applySeason();return render()}
+  if(el=g('[data-cth]')){CFG.theme=el.dataset.cth;cfgSave();applyTheme();return render()}
+  if(el=g('[data-wipe]')){const v=el.dataset.wipe;if(v==='ask')V.wipe=true;if(v==='no')V.wipe=false;if(v==='yes'){await eraseLedgerData();return}return render()}
+  if(el=g('[data-bk]')){const v=el.dataset.bk;
+   if(v==='copy'){const c=saveCode();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(c).then(()=>toast('Copied','Your save code is on the clipboard.'),()=>toast('Copy blocked','Select the code and copy it by hand.'));else toast('Copy blocked','Select the code and copy it by hand.');return}
+   if(v==='check'){const ta=document.getElementById('rcode'),o=readCode(ta&&ta.value);if(o){V.rpend=o;const n=Object.keys(o.S.done||{}).length+(Array.isArray(o.S.rlog)?o.S.rlog.length:0);V.rsum='Found a save from '+new Date(o.t).toLocaleDateString('en-GB')+' with '+n+' deeds recorded. Restoring will replace your current progress.';V.bkmsg=''}else V.bkmsg='That code could not be read. Check that you pasted all of it.';return render()}
+   if(v==='apply'){resetPhotoDraft();const o=V.rpend;S={done:o.S.done||{},perks:o.S.perks||{},rep:o.S.rep||{},rlog:(Array.isArray(o.S.rlog)?o.S.rlog:[]).filter(l=>l&&SK[l.sk]&&typeof l.x==='number'&&typeof l.t==='number'),seen:o.S.seen||{},cool:o.S.cool||{},enc:o.S.enc||null,achievements:o.S.achievements||{},equippedTitle:o.S.equippedTitle||"",destDraws:validDict(o.S.destDraws),destHistory:validDict(o.S.destHistory),destHub:DEST_HUBS[o.S.destHub]?o.S.destHub:"all"};syncAchievements(false);Q.forEach(q=>q.rep&&regen(q));save();V.rpend=null;V.bk='';V.set=false;toast('Save restored','Your Wayward journey has been restored.');return render()}
+   V.bk=v;V.rpend=null;V.bkmsg='';return render()}
+  if(el=g('[data-fate]')){V.fo=!V.fo;return render()}
+  if(el=g('[data-ft]')){V.ft=el.dataset.ft;return render()}
+  if(el=g('[data-fe]')){V.fe=el.dataset.fe;return render()}
+  if(el=g('[data-draw]')){fateDraw();return render()}
+  if(el=g("[data-turn]"))return turn(+el.dataset.turn);
+  if(el=g("[data-dn]")){V.dn=!V.dn;return render()}
+  if(el=g("[data-skyt]")){V.skyo=!V.skyo;return render()}
+  if(el=g("[data-sky]"))return readSkies();
+  if(el=g("[data-close]")){V.open=false;return render()}
+  if(el=g("[data-enc]")){if(S.enc&&el.dataset.enc==="1"){const e=ENC[S.enc.i],b=lvl(xpOf(e.sk)),L0=CL();S.rlog.push({id:"enc",title:"Encounter: "+tc(e.t.split(":")[0]),sk:e.sk,place:S.enc.at,d:dstr(),n:"",t:Date.now(),x:e.x});S.enc=null;syncAchievements(true);save();toast("Encounter resolved",`+${e.x} ${SK[e.sk].n}${lvl(xpOf(e.sk))>b?". A skill point awaits.":""}`);if(CL()>L0){sfx('level');hap([40,60,40,60,140]);lvlBurst(CL())}else{sfx('perk');hap(30)}}else{S.enc=null;save()}return render()}
+  if(el=g("[data-m]")){V.sel=el.dataset.m;return render()}
+  if(el=g("[data-th]")){V.th=el.dataset.th;return render()}
+  if(el=g("[data-skillview]")){V.skillView=el.dataset.skillview;return render()}
+  if(el=g("[data-achfilter]")){V.achFilter=el.dataset.achfilter;return render()}
+  if(el=g("[data-equip]")){const t=el.dataset.equip;if(!t||ACHIEVEMENTS.some(a=>a.title===t&&achEarned(a))){S.equippedTitle=t;save();toast("Title equipped",t||"Your title has been unequipped.")}return render()}
+  if(el=g("[data-buy]")){const p=PERKS.find(x=>x.id===el.dataset.buy);if(p&&canBuy(p)){S.perks[p.id]=1;syncAchievements(true);save();sfx('perk');hap(30);toast("Skill learned",`${p.n}: ${p.d}`)}return render()}
+  if(el=g("[data-q]")||g("[data-sel]")){V.open=true;
+    const id=el.dataset.q||el.dataset.sel;if(V.sel!==id)resetPhotoDraft();V.sel=id;
+    const q=Q.find(x=>x.id===id);if(q&&q.b!=null)V.h=q.b;
+    V.tab="quests";return render();
+  }
+  if(el=g("[data-tab]")){V.tab=el.dataset.tab;V.reset=false;return render()}
+  if(el=g("[data-f]")){V.f=el.dataset.f;return render()}
+  if(el=g("[data-done]")){
+    const q=Q.find(x=>x.id===el.dataset.done);if(!q||S.done[q.id]||sealingQuests.has(q.id)||!inRange(q)||!vis(q))return;
+    sealingQuests.add(q.id);const seal=el;seal.disabled=true;const status=document.getElementById('gps-result');if(status){status.hidden=false;status.textContent='Checking your location…';}
+    let proof;try{proof=await verifyQuestGPS(q)}catch(err){if(status)status.textContent=err.message;toast('Location not verified',err.message);seal.disabled=false;sealingQuests.delete(q.id);return}
+    const completedQuest={...q};
+    const alreadyEarned=new Set(ACHIEVEMENTS.filter(achEarned).map(a=>a.id));
+    const n=document.getElementById("note")?.value.trim()||'';
+    const fc=document.getElementById("fr"),xg=reward(q,fc&&fc.checked),before=lvl(xpOf(q.sk)),L0=CL();
+    const rec={d:new Date().toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}),n,t:Date.now(),x:xg,gps:proof.status};
+    if(q.rep){const used=new Set(S.rlog.map(e=>e.t));while(used.has(rec.t))rec.t++}
+    if(Number.isFinite(proof.distance))rec.gpsDistance=proof.distance;if(q.rep)S.rlog.push({...rec,id:q.id,title:q.t,sk:q.sk,place:q.place,...(q.destType?{destinationId:S.destDraws[q.destType],destinationAddress:destinationQuest(q)?.address||""}:{})});else S.done[q.id]=rec;
+    if(photoDraft){try{await photoOp('put',photoKey(q.id,q.rep?rec.t:null),photoDraft);resetPhotoDraft()}catch(err){toast('Photo not saved',err.message+' — the quest will still be completed.')}}
+    save();
+    const after=lvl(xpOf(q.sk));
+    extra(q);
+    if(CL()>L0){sfx('level');hap([40,60,40,60,140]);lvlBurst(CL())}else{sfx('done');hap([25,40,60])}if(q.rep){S.rep[q.id]=(S.rep[q.id]||0)+1;(S.cool=S.cool||{})[q.id]=Date.now();if(q.destType)delete S.destDraws[q.destType];regen(q);save()}
+    encounter(q);syncAchievements(false);save();V.open=false;
+    const next=Q.find(x=>!S.done[x.id]&&inRange(x)&&vis(x));if(next)V.sel=next.id;
+    sealingQuests.delete(q.id);render();
+    const newly=ACHIEVEMENTS.filter(a=>achEarned(a)&&!alreadyEarned.has(a.id));
+    showQuestCelebration({q:completedQuest,xp:xg,skillUp:after>before?after:null,levelUp:CL()>L0?CL():null,unlocks:newly});
+    return;
+  }
+  if(el=g("[data-reset]")){
+    const v=el.dataset.reset;
+    if(v==="ask")V.reset=true;
+    if(v==="no")V.reset=false;
+    if(v==="yes"){await eraseLedgerData();return}
+    return render();
+  }
+});
+document.addEventListener('input',e=>{if(e.target.id==='quest-search'){V.qSearch=e.target.value;const pos=e.target.selectionStart;render();const el=document.getElementById('quest-search');if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(err){}}}});
+document.addEventListener('change',async e=>{const el=e.target;if(el.id==='destination-hub'){if(sealingQuests.size)return;if(DEST_HUBS[el.value]){S.destHub=el.value;for(const type of Object.keys(DEST_TYPES)){delete S.destDraws[type];const q=Q.find(x=>x.destType===type);if(q)regen(q)}save();render()}return}if(el.matches('[data-qfilter]')){V[el.dataset.qfilter]=el.value;render();return}if(el.id==='full-backup-input'){const file=el.files?.[0];if(!file)return;el.value='';try{const backup=await restoreAllBackup(file);const count=Object.keys(backup.parsed.S.done||{}).length+(backup.parsed.S.rlog||[]).length;if(!confirm('Restore '+count+' recorded deeds and '+backup.images.length+' photographs? This replaces all current progress and Chronicle photos. Export your current backup first.'))return;await applyAllBackup(backup);toast('Complete backup restored','Your progress and photographs have been restored.')}catch(err){toast('Restore failed',err.message)}return} if(el.matches('[data-photo-input]')){if(sealingQuests.size){toast('Quest is being sealed','Please wait for location verification to finish.');el.value='';return}const file=el.files&&el.files[0];if(!file)return;const key=el.dataset.photoInput;try{const blob=await compressPhoto(file);if(key==='draft'){resetPhotoDraft();photoDraft=blob;photoDraftURL=URL.createObjectURL(blob);showPhotoDraft()}else{await photoOp('put',key,blob);toast('Memory saved','Photograph attached to the Chronicle.');render()}}catch(err){toast('Photo could not be saved',err.message)}el.value='';return}if(el.id==='photo-backup-input'){const file=el.files&&el.files[0];if(!file)return;try{const count=await restorePhotoBackup(file);toast('Photographs restored',count+' memories imported.');render()}catch(err){toast('Photo restore failed',err.message)}el.value=''}});
+document.addEventListener('click',e=>{if(e.target.classList?.contains('quest-celebration'))e.target.remove()});
+// Keep moment-sensitive availability current while avoiding disruption to typing or quest completion.
+setInterval(()=>{if(V.tab==='quests'&&!V.open&&!document.activeElement?.matches('input,textarea,select')&&!sealingQuests.size)render()},60000);
+
+document.addEventListener("keydown",e=>{
+  if(e.key==='Escape'&&document.querySelector('.quest-celebration')){document.querySelector('.quest-celebration').remove();return}
+  if(e.key==='Escape'&&V.set){V.set=false;V.wipe=false;render();return}
+  if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.m){e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}));return}
+  if(!e.target.closest||!e.target.closest(".compass"))return;
+  if(e.key==="ArrowLeft"){e.preventDefault();turn(-15)}
+  if(e.key==="ArrowRight"){e.preventDefault();turn(15)}
+});
+render();
+showWelcome();
+function autoSky(){try{if(!CFG.auto)return;const now=Date.now(),k=SKY;if(!V.busy&&(!k||!k.w||now-k.t>54e5))readSkies(true);if(!tideBusy&&(!TIDE||now-TIDE.t>6*36e5))readTides(true)}catch(e){}}
+setTimeout(autoSky,800);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoSky()});
+
+// Installable web-app support. Never change existing save keys or photo database.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js', {scope:'./'}).catch(err => {
+      console.warn('Offline installation is unavailable:', err);
+    });
+  });
+}
+
+</script>
+</body>
+</html>
