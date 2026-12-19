@@ -40,3 +40,37 @@ This version unlocks the Web Audio context on the first touch and retries when i
 - iOS requires a user tap before playback. The setting is independent of sound effects.
 - If music does not load, verify `https://YOUR-USERNAME.github.io/YOUR-REPOSITORY/wayward-background.mp3` opens.
 - Verify the music licence allows redistribution via a public GitHub Pages site; royalty-free does not necessarily mean redistribution is unrestricted.
+
+
+### Quieter background music update
+Music volume reduced from 7.5% to 2.25% (30% of previous level). Upload the updated `index.html` and `service-worker.js` to your GitHub Pages repository and commit. Existing music and icon files do not need replacing.
+
+## Music volume slider update
+In Settings > Appearance & atmosphere, adjust Music volume (0–100%). This controls background music independently of sound effects, and saves the setting locally. The initial slider setting is 30%, matching the previous quieter volume. The slider uses Web Audio gain on supported devices for more consistent iPhone control. Upload the updated index.html and service-worker.js to GitHub Pages, then reload the app.
+
+## Music level and relaunch fix
+The slider is now twice as strong: 50% matches the prior 100%. Music that was enabled remains enabled across relaunches and starts on the first tap (required by iOS autoplay restrictions). Upload updated `index.html` and `service-worker.js`, wait for Pages deployment, then fully reopen the app.
+
+## Music update (v9)
+- Music gain is now 3× the previous slider levels.
+- If enabled, music attempts playback at launch; iOS requires a user gesture, so
+  the first tap anywhere in Wayward starts playback (not just opening Settings).
+- Existing settings, saves and Chronicle data remain unchanged.
+- Upload `index.html` and `service-worker.js` and allow Pages to redeploy.
+- Test at https://tsukizzz.github.io/wayywaard-app-v1/
+
+## Map quality-of-life update
+Opening the Map tab now scrolls horizontally to centre the Home marker on narrow screens. Manual scrolling and selecting quest locations still work. Upload updated `index.html` and `service-worker.js`.
+
+Live test: https://tsukizzz.github.io/wayywaard-app-v1/
+
+## Custom Home (postcode)
+- First-time welcome screen offers optional UK postcode lookup, with default fallback.
+- Settings → Home location allows changing Home later.
+- Only postcodes within the existing Swansea Bay map bounds are accepted.
+- Postcode lookup uses https://postcodes.io (online required; postcode shared with that service).
+- Home marker, quest distances, exploration range and approximate journey times use selected Home.
+- Neighbourhood quests no longer mention Harvey Crescent.
+- Complete backups and legacy save codes now preserve Home.
+- Journey times are rough straight-line-derived estimates, not live routing.
+- Upload index.html and service-worker.js, then test https://tsukizzz.github.io/wayywaard-app-v1/
