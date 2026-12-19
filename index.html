@@ -130,7 +130,7 @@ nav button[aria-current="true"]{color:var(--ink);border-bottom-color:var(--gold)
 :root:root .map[data-th="parch"]{--land:#e3d3a6;--sea:#bdc7b4;--cst:#8a6f3b;--ink2:#3b2c14;--fog:#cdbb8a;--pin:#7a4a14}
 :root:root .map[data-th="moon"]{--land:#141b2f;--sea:#090e1c;--cst:#4a5a88;--ink2:#cfd8f5;--fog:#070b16;--pin:#e0c070}
 .lnd{fill:var(--land)}.sea{fill:var(--sea);stroke:var(--cst);stroke-width:1.5}.fog{fill:var(--fog);opacity:.62}.ring{fill:none;stroke:var(--pin);stroke-dasharray:6 6;opacity:.7}.rt{stroke:var(--pin);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:4 8;animation:flow 1.2s linear infinite}.rt.glow{stroke-width:9;stroke-dasharray:none;opacity:.55;filter:url(#gl);animation:pulse 2.4s ease-in-out infinite}@keyframes flow{to{stroke-dashoffset:-24}}@keyframes pulse{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.rt,.rt.glow{animation:none}}
-.ic{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}.map .ic{color:var(--ink2)}.pill{fill:var(--land);stroke:var(--pin);stroke-width:1.5}
+.ic{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}.map .ic{color:var(--ink2)}.pill{fill:var(--land);stroke:var(--pin);stroke-width:1.5}.map-travel-badge{pointer-events:none}.map-travel-badge .pill{stroke-width:2}
 .sky{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 20px;border:1px solid var(--line);padding:14px 16px;margin-bottom:18px;background:var(--panel)}.sky h3{font-size:.95rem;color:var(--gold);margin-bottom:4px}.sky p{margin:0 0 4px}.skyb{grid-column:1/-1}.sky .go:disabled{opacity:.6;cursor:default}
 @media(max-width:760px){.sky{grid-template-columns:1fr}nav button{padding:12px 6px;font-size:.9rem}}
 .hd{margin-bottom:18px;border-top:1px solid var(--gold);border-bottom:1px solid var(--line);background:var(--panel)}
@@ -346,6 +346,12 @@ body[data-seasonal="on"] .season-landscape{display:block}
 .welcome-panel h2{font-size:1.55rem;margin-bottom:12px}
 .welcome-panel p{margin:0 0 14px}.welcome-panel .tip{font-size:.98rem}
 .welcome-panel .go{margin-top:12px;max-width:100%}
+/* Postcode inputs follow the parchment/charcoal theme on iPhone too. */
+#welcome-postcode,#settings-home-postcode{display:block;width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;appearance:none;-webkit-appearance:none;box-shadow:inset 0 1px 2px #0001;color-scheme:light dark}
+#welcome-postcode::placeholder,#settings-home-postcode::placeholder{color:var(--mute);opacity:1}
+:root[data-theme="dark"] #welcome-postcode,:root[data-theme="dark"] #settings-home-postcode{color-scheme:dark}
+:root[data-theme="light"] #welcome-postcode,:root[data-theme="light"] #settings-home-postcode{color-scheme:light}
+
 
 /* iPhone / installed PWA touch and safe-area refinements */
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
@@ -502,24 +508,24 @@ function syncHome(){
 }
 async function lookupHomePostcode(raw){
  const postcode=String(raw||'').trim().toUpperCase().replace(/\s+/g,' ');
- if(!/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/.test(postcode))throw Error('Enter a valid UK postcode.');
+ if(!/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/.test(postcode))throw Error('Postcode error — please try again.');
  let response;
  try{response=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(postcode),{cache:'no-store'});}
- catch(e){throw Error('Could not connect to the postcode service. Check your connection and try again.');}
+ catch(e){throw Error('Postcode error — please try again.');}
  let data;
  try{data=await response.json();}
- catch(e){throw Error('The postcode service returned an unexpected response. Try again later.');}
+ catch(e){throw Error('Postcode error — please try again.');}
  // postcodes.io returns HTTP 404 for terminated postcodes but includes
  // their historical coordinates in the `terminated` object.
  const retired=response.status===404&&data.terminated&&typeof data.terminated==='object';
  if(!response.ok&&!retired){
-  if(response.status===404)throw Error('Postcode not found. Check the postcode and try again.');
-  throw Error('Postcode service unavailable right now. Please try again later.');
+  if(response.status===404)throw Error('Postcode error — please try again.');
+  throw Error('Postcode error — please try again.');
  }
  const result=retired?data.terminated:data.result;
- if(!result)throw Error('No location could be found for that postcode.');
+ if(!result)throw Error('Postcode error — please try again.');
  const ll=[Number(result.latitude),Number(result.longitude)];
- if(!ll.every(Number.isFinite))throw Error('No usable coordinates were returned for that postcode.');
+ if(!ll.every(Number.isFinite))throw Error('Postcode error — please try again.');
  if(ll[0]<HOME_BOUNDS.south||ll[0]>HOME_BOUNDS.north||ll[1]<HOME_BOUNDS.west||ll[1]>HOME_BOUNDS.east)
   throw Error('That postcode is outside the current Swansea Bay map. Choose one within the mapped area.');
  return {postcode:result.postcode||postcode,ll,retired:!!retired};
@@ -1352,14 +1358,37 @@ function mapv(){
   return `<g class="pin${completed?" dn visited":""}${lk?" lk":""}${on?" on":""}" data-m="${q.id}" tabindex="0" role="button" aria-label="${esc(q.t)}${completed?' — completed':''}" transform="translate(${p[0].toFixed(0)} ${p[1].toFixed(0)})"><circle r="18" fill="transparent"/>${on?'<circle class="selection-ring" r="15"/>':''}${completed?'<circle class="seal-ring" r="9"/><text class="seal-check" y="4.5">✓</text>':lk?`<text class="q2" y="6">?</text>`:`<rect x="-6" y="-6" width="12" height="12" transform="rotate(45)"/>`}${on?`<text class="lb" y="-19">${esc(q.place)}</text>`:""}</g>`}).join("");
  const rt=sq&&sq.ll&&inRange(sq)?`<line class="rt glow" x1="${h[0].toFixed(0)}" y1="${h[1].toFixed(0)}" x2="${P(sq.ll)[0].toFixed(0)}" y2="${P(sq.ll)[1].toFixed(0)}"/><line class="rt" x1="${h[0].toFixed(0)}" y1="${h[1].toFixed(0)}" x2="${P(sq.ll)[0].toFixed(0)}" y2="${P(sq.ll)[1].toFixed(0)}"/>`:"";
  const tp=sq&&sq.ll&&inRange(sq)?trip(sq):null;
- const pill=tp?`<g transform="translate(${((h[0]+P(sq.ll)[0])/2).toFixed(0)} ${((h[1]+P(sq.ll)[1])/2-22).toFixed(0)})"><rect class="pill" x="-40" y="-14" width="80" height="28" rx="14"/><svg class="ic" x="-31" y="-8" width="16" height="16" viewBox="0 0 16 16">${ICON[tp.icon]}</svg><text class="lb" x="-12" y="5">${tp.m} min</text></g>`:"";
+ // Keep travel-time badges away from map labels, Home and quest pins.
+ // Score candidate positions along the route, and choose the clearest one.
+ const pill=(()=>{
+  if(!tp)return '';
+  const end=P(sq.ll),dx=end[0]-h[0],dy=end[1]-h[1];
+  const towns=[{p:P([51.532,-3.9]),w:115},{p:P([51.6,-4.2]),w:70},{p:P([51.633,-3.945]),w:85},{p:P([51.673,-3.82]),w:75}];
+  const obstacles=[...Q.filter(q=>q.ll&&vis(q)).map(q=>({p:P(q.ll),w:q.id===V.sel?Math.max(85,q.place.length*7):32,h:q.id===V.sel?60:32})),...towns.map(o=>({...o,h:32})),{p:h,w:100,h:42}];
+  const candidates=[];
+  for(const f of [.5,.35,.65,.2,.8])for(const offset of [-38,38,-65,65,0]){
+   const len=Math.hypot(dx,dy)||1;
+   const x=h[0]+dx*f-dy/len*offset,y=h[1]+dy*f+dx/len*offset;
+   if(x<48||x>852||y<22||y>478)continue;
+   let score=Math.abs(f-.5)*40+Math.abs(offset)*.07;
+   for(const o of obstacles){
+    const ox=Math.abs(x-o.p[0]),oy=Math.abs(y-o.p[1]);
+    const overlapX=Math.max(0,43+o.w/2-ox),overlapY=Math.max(0,17+o.h/2-oy);
+    if(overlapX&&overlapY)score+=1000+overlapX*overlapY;
+   }
+   candidates.push({x,y,score});
+  }
+  candidates.sort((a,b)=>a.score-b.score);
+  const best=candidates[0]||{x:450,y:250};
+  return `<g class="map-travel-badge" transform="translate(${best.x.toFixed(0)} ${best.y.toFixed(0)})" aria-label="Estimated travel time ${tp.m} minutes"><rect class="pill" x="-42" y="-16" width="84" height="32" rx="16"/><svg class="ic" x="-32" y="-8" width="16" height="16" viewBox="0 0 16 16">${ICON[tp.icon]}</svg><text class="lb" x="-12" y="5">${tp.m} min</text></g>`;
+ })();
  const th=[["slate","Slate",1],["parch","Parchment",has("l3")],["moon","Moonlit",has("s2")]].filter(t=>t[2]);
  const cur=th.some(t=>t[0]===V.th)?V.th:"slate";
  const info=sq?`<div class="detail"><h2>${esc(sq.t)}</h2>${S.done[sq.id]?'<p class="map-visited-note">✦ Recorded in your Chronicle</p>':''}<div class="meta"><span>${esc(sq.place)}</span>${sq.mi?`<span>${sq.mi} miles as the crow flies</span>`:""}<span>${inRange(sq)?reward(sq)+" experience":"Beyond your range"}</span>${tp?`<span>${tdesc(tp)}</span>`:""}</div><p style="margin-top:12px"><button class="go" data-sel="${sq.id}">Open quest</button></p></div>`:"";
  const mapped=Q.filter(q=>q.ll&&vis(q));
  const visited=mapped.filter(q=>S.done[q.id]).length;
  const legend=`<div class="map-legend" aria-label="Map symbol key"><span class="map-legend-item"><span class="map-symbol visited" aria-hidden="true">✓</span>Visited</span><span class="map-legend-item"><span class="map-symbol" aria-hidden="true"></span>Unvisited</span><span class="map-legend-item"><span class="map-symbol unknown" aria-hidden="true">?</span>Undiscovered</span><span class="map-legend-count">${visited} of ${mapped.length} mapped quests visited</span></div>`;
- return `${th.length>1?`<div class="chips" aria-label="Map appearance">${th.map(t=>`<button data-th="${t[0]}" aria-pressed="${cur===t[0]}">${t[1]}</button>`).join("")}</div>`:""}${legend}<div class="mapw"><div class="map" data-th="${cur}"><svg viewBox="0 0 900 500" role="img" aria-label="Map of Swansea Bay with quest locations"><rect class="lnd" width="900" height="500"/><path class="sea" d="${d}"/><defs><filter id="gl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter><mask id="fg"><rect width="900" height="500" fill="#fff"/><circle cx="${h[0].toFixed(0)}" cy="${h[1].toFixed(0)}" r="${R.toFixed(0)}" fill="#000"/></mask></defs><rect class="fog" width="900" height="500" mask="url(#fg)"/><circle class="ring" cx="${h[0].toFixed(0)}" cy="${h[1].toFixed(0)}" r="${R.toFixed(0)}"/>${T([51.532,-3.9],"Swansea Bay")}${T([51.6,-4.2],"Gower")}${T([51.633,-3.945],"Swansea")}${T([51.673,-3.82],"Neath")}${rt}${pill}${pins}<g transform="translate(${h[0].toFixed(0)} ${h[1].toFixed(0)})"><path class="hm" d="M-9 1L0-8L9 1H6V8H-6V1Z"/><text class="lb" x="14" y="5">Home</text></g></svg></div></div>${info}<p class="tip">Dashed ring: ${reach()}-mile exploration range. Beyond-range quests remain in the fog until you learn range perks. Locations are approximate.</p>`;
+ return `${th.length>1?`<div class="chips" aria-label="Map appearance">${th.map(t=>`<button data-th="${t[0]}" aria-pressed="${cur===t[0]}">${t[1]}</button>`).join("")}</div>`:""}${legend}<div class="mapw"><div class="map" data-th="${cur}"><svg viewBox="0 0 900 500" role="img" aria-label="Map of Swansea Bay with quest locations"><rect class="lnd" width="900" height="500"/><path class="sea" d="${d}"/><defs><filter id="gl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter><mask id="fg"><rect width="900" height="500" fill="#fff"/><circle cx="${h[0].toFixed(0)}" cy="${h[1].toFixed(0)}" r="${R.toFixed(0)}" fill="#000"/></mask></defs><rect class="fog" width="900" height="500" mask="url(#fg)"/><circle class="ring" cx="${h[0].toFixed(0)}" cy="${h[1].toFixed(0)}" r="${R.toFixed(0)}"/>${T([51.532,-3.9],"Swansea Bay")}${T([51.6,-4.2],"Gower")}${T([51.633,-3.945],"Swansea")}${T([51.673,-3.82],"Neath")}${rt}${pins}${pill}<g transform="translate(${h[0].toFixed(0)} ${h[1].toFixed(0)})"><path class="hm" d="M-9 1L0-8L9 1H6V8H-6V1Z"/><text class="lb" x="14" y="5">Home</text></g></svg></div></div>${info}<p class="tip">Dashed ring: ${reach()}-mile exploration range. Beyond-range quests remain in the fog until you learn range perks. Locations are approximate.</p>`;
 }
 const rank=l=>RANKS[Math.min(l-1,RANKS.length-1)];
 const card=h=>DIR[Math.round((((h%360)+360)%360)/45)%8];
