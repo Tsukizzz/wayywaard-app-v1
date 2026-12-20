@@ -424,6 +424,17 @@ input,select,textarea{max-width:100%;border-radius:3px}
 }
 @media(max-width:360px){.top h1{font-size:1.5rem}.cmp{gap:7px}.detail{padding:14px 12px}}
 
+
+/* Compact, optional daily rituals above the quest catalogue */
+.daily-rituals{margin:0 0 12px;padding:12px 14px;border:1px solid var(--line,rgba(177,155,109,.25));border-radius:16px;background:var(--panel,rgba(25,30,34,.65));display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.daily-ritual-label{font-family:inherit;font-weight:700;font-size:.9rem;letter-spacing:.02em}
+.daily-ritual-label small{display:block;font-size:.72rem;font-weight:400;opacity:.68;margin-top:3px}
+.daily-ritual-buttons{display:flex;gap:8px;flex-wrap:wrap}
+.daily-ritual{display:flex;align-items:center;gap:6px;border:1px solid var(--line,rgba(177,155,109,.4));border-radius:999px;background:rgba(147,126,86,.12);color:inherit;padding:8px 11px;cursor:pointer;font-size:.78rem}
+.daily-ritual svg{width:19px;height:19px;flex:none}
+.daily-ritual small{opacity:.7;font-size:.69rem}
+.daily-ritual.daily-complete{opacity:.6;cursor:default}
+@media(max-width:450px){.daily-rituals{align-items:stretch}.daily-ritual-buttons{width:100%}.daily-ritual{flex:1;justify-content:center;padding:9px 7px}.daily-ritual-label{font-size:.85rem}}
 </style>
 </head>
 <body>
@@ -603,7 +614,7 @@ let S={done:{},perks:{}};
 try{const r=localStorage.getItem("wl-v1");if(r)S=JSON.parse(r)}catch(e){}
 if(!S||typeof S!=='object'||Array.isArray(S))S={};
 const validDict=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
-S.done=validDict(S.done);S.perks=validDict(S.perks);S.rep=validDict(S.rep);S.rlog=Array.isArray(S.rlog)?S.rlog.filter(e=>e&&typeof e==='object'&&SK[e.sk]&&Number.isFinite(e.t)&&Number.isFinite(e.x)):[];S.seen=validDict(S.seen);S.cool=validDict(S.cool);S.achievements=validDict(S.achievements);S.equippedTitle=typeof S.equippedTitle==='string'?S.equippedTitle:'';
+S.done=validDict(S.done);S.perks=validDict(S.perks);S.daily=validDict(S.daily);S.dailyIntro=validDict(S.dailyIntro);S.rep=validDict(S.rep);S.rlog=Array.isArray(S.rlog)?S.rlog.filter(e=>e&&typeof e==='object'&&SK[e.sk]&&Number.isFinite(e.t)&&Number.isFinite(e.x)):[];S.seen=validDict(S.seen);S.cool=validDict(S.cool);S.achievements=validDict(S.achievements);S.equippedTitle=typeof S.equippedTitle==='string'?S.equippedTitle:'';
 const dstr=()=>new Date().toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
 const vis=q=>(!q.req||!!S.done[q.req])&&(!q.cond||q.cond());
 const ICON={walk:`<circle cx="8" cy="3" r="1.8"/><path d="M8 5.5V10M8 7L5.5 9M8 7L10.5 8.5M8 10L6 14M8 10L10.5 14"/>`,car:`<path d="M2 10L3.5 6H12.5L14 10V12.5H2ZM3 10H13"/><circle cx="5" cy="12.5" r="1.3"/><circle cx="11" cy="12.5" r="1.3"/>`};
@@ -733,7 +744,13 @@ function destinationPanel(q){if(!q.destType)return '';
 Q.push(
 ...Object.entries(DEST_TYPES).map(([type,[t,sk,xp,story]])=>({id:DEST_QUEST_IDS[type],rep:1,destType:type,sk,diff:'Easy',xp,gen:()=>{const d=drawDestination(type);return {t,place:d?d.name:'Destination unavailable',ll:d?d.ll:null,story,steps:['Travel to the named destination','Spend time exploring the place or its surroundings','Record one thing you noticed in your Chronicle'],tip:'Check opening times, access and any costs before travelling. No purchase is required.'}}})),
 {id:"rskill",rep:1,sk:"craft",place:"At home",ll:null,diff:"Easy",xp:30,gen:n=>({t:"A Half-Hour of Craft",place:"At home",ll:null,story:"A little practice keeps the hands sharp.",steps:[`Choose ${pick(CR,n,1)}`,"Spend thirty focused minutes on it","Show or tell someone about it"],tip:"Done is better than perfect."})},
-{id:"rstill",rep:1,sk:"spirit",diff:"Easy",xp:25,gen:n=>({t:"A Quiet Hour",place:"At home",ll:null,story:"Quiet is a skill, and it improves with practice.",steps:[`Spend twenty minutes on ${pick(STILL,n,1)}`,"Keep your phone out of reach","Write one line about how you feel afterwards"],tip:"Start small and build up."})}
+{id:"rstill",rep:1,sk:"spirit",diff:"Easy",xp:25,gen:n=>({t:"A Quiet Hour",place:"At home",ll:null,story:"Quiet is a skill, and it improves with practice.",steps:[`Spend twenty minutes on ${pick(STILL,n,1)}`,"Keep your phone out of reach","Write one line about how you feel afterwards"],tip:"Start small and build up."})},
+{id:"rwater",rep:1,sk:"spirit",diff:"Easy",xp:30,place:"Any accessible body of water",ll:null,
+ cond:()=>!S.cool?.rwater||Date.now()-S.cool.rwater>=14*864e5,
+ gen:()=>({t:"The Mirror of the Waters",place:"A lake, river or the sea",ll:null,
+ story:"Every stretch of water holds a different reflection of the world. Find one worth remembering.",
+ steps:["Visit a safe, publicly accessible stretch of water","Take a photograph of the water","Attach your photograph to this quest before completing it"],
+ tip:"A lake, river, pond or coastline all count. Keep a safe distance from the edge; no swimming or entering the water is needed."})}
 );
 function regen(q){Object.assign(q,q.gen(S.rep[q.id]||0));loc(q)}
 Q.forEach(q=>q.rep&&regen(q));
@@ -1101,7 +1118,7 @@ function sfx(k){
  sfxB(k);
 }
 const hap=p=>{if(CFG.hap&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}};
-function saveCode(){const o={v:1,t:Date.now(),S:{done:S.done,perks:S.perks,rep:S.rep,rlog:S.rlog,seen:S.seen,cool:S.cool||{},enc:S.enc||null,achievements:S.achievements||{},equippedTitle:S.equippedTitle||"",destDraws:S.destDraws||{},destHistory:S.destHistory||{},destHub:S.destHub||"all",home:validHome(S.home)?S.home:null}};return 'WL1:'+btoa(unescape(encodeURIComponent(JSON.stringify(o))))}
+function saveCode(){const o={v:1,t:Date.now(),S:{done:S.done,perks:S.perks,rep:S.rep,rlog:S.rlog,seen:S.seen,cool:S.cool||{},enc:S.enc||null,achievements:S.achievements||{},equippedTitle:S.equippedTitle||"",destDraws:S.destDraws||{},destHistory:S.destHistory||{},destHub:S.destHub||"all",home:validHome(S.home)?S.home:null,daily:S.daily||{},dailyIntro:S.dailyIntro||{}}};return 'WL1:'+btoa(unescape(encodeURIComponent(JSON.stringify(o))))}
 function readCode(c){try{c=String(c||'').trim();if(c.indexOf('WL1:')!==0)return null;const o=JSON.parse(decodeURIComponent(escape(atob(c.slice(4)))));if(!o||o.v!==1||!o.S||typeof o.S.done!=='object'||Array.isArray(o.S.done))return null;return o}catch(e){return null}}
 const isDawn=()=>{const s=sunInfo(),n=Date.now();return n>=s.rise-18e5&&n<=s.rise+54e5};
 const isDusk=()=>{const s=sunInfo(),n=Date.now();return n>=s.set-54e5&&n<=s.set+18e5};
@@ -1242,7 +1259,7 @@ function downloadJSON(data,filename){const url=URL.createObjectURL(new Blob([JSO
 async function exportAllBackup(){const keys=await photoOp('all'),photos=[];for(const key of keys){const blob=await photoOp('get',key);if(!blob)continue;const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('Could not read a photograph'));r.readAsDataURL(blob)});photos.push({key,data})}downloadJSON({format:'WL-COMPLETE-1',created:Date.now(),progress:saveCode(),photos,settings:JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(CFG).filter(([k])=>k!=='sm'))))},'wayward-complete-'+new Date().toISOString().slice(0,10)+'.json');return photos.length}
 function validPhotoEntries(entries){if(!Array.isArray(entries)||entries.length>2000)throw Error('Invalid photograph collection.');const out=[],seen=new Set();for(const entry of entries){if(!entry||typeof entry.key!=='string'||!(/^(q:[a-z0-9_-]+|r:[0-9]+)$/i.test(entry.key))||typeof entry.data!=='string'||!/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(entry.data))throw Error('Backup contains an invalid photograph.');if(entry.data.length>12*1024*1024)throw Error('A photograph exceeds the backup size limit.');if(seen.has(entry.key))throw Error('Backup contains duplicate photograph keys.');seen.add(entry.key);out.push(entry)}return out}
 async function restoreAllBackup(file){if(file.size>180*1024*1024)throw Error('Backup exceeds the 180 MB import limit.');const data=JSON.parse(await file.text());if(data.format!=='WL-COMPLETE-1')throw Error('Not a valid Wayward complete backup.');const parsed=readCode(data.progress);if(!parsed)throw Error('The progress data is invalid.');const entries=validPhotoEntries(data.photos);const images=[];for(const e of entries){const blob=await(await fetch(e.data)).blob();if(blob.type!=='image/jpeg'||blob.size>8*1024*1024)throw Error('Invalid photograph in backup.');images.push([e.key,blob])}return {parsed,images,settings:data.settings}}
-async function applyAllBackup(backup){const oldState=S,oldSettings=JSON.parse(JSON.stringify(CFG)),oldPhotos=[];const oldKeys=await photoOp('all');for(const key of oldKeys)oldPhotos.push([key,await photoOp('get',key)]);try{await photoOp('clear');for(const [key,blob] of backup.images)await photoOp('put',key,blob);const o=backup.parsed;S={done:o.S.done||{},perks:o.S.perks||{},rep:o.S.rep||{},rlog:(Array.isArray(o.S.rlog)?o.S.rlog:[]).filter(l=>l&&SK[l.sk]&&typeof l.x==='number'&&typeof l.t==='number'),seen:o.S.seen||{},cool:o.S.cool||{},enc:o.S.enc||null,achievements:o.S.achievements||{},equippedTitle:o.S.equippedTitle||'',destDraws:validDict(o.S.destDraws),destHistory:validDict(o.S.destHistory),destHub:DEST_HUBS[o.S.destHub]?o.S.destHub:'all',home:validHome(o.S.home)?o.S.home:null};syncHome();syncAchievements(false);Q.forEach(q=>q.rep&&regen(q));save();if(backup.settings&&typeof backup.settings==='object'&&!Array.isArray(backup.settings)){for(const k of ['fx','snd','ui','hap','auto','theme','seasonal'])if(Object.prototype.hasOwnProperty.call(backup.settings,k))CFG[k]=backup.settings[k];cfgSave();applyTheme()}resetPhotoDraft();V.set=false;V.bk='';V.fullPending=null;V.tab='quests';render()}catch(err){S=oldState;save();Object.assign(CFG,oldSettings);cfgSave();try{await photoOp('clear');for(const [key,blob] of oldPhotos)if(blob)await photoOp('put',key,blob)}catch(e){throw Error('Restore failed and photograph rollback was interrupted. Your previous backup may be needed: '+err.message)}throw err}}
+async function applyAllBackup(backup){const oldState=S,oldSettings=JSON.parse(JSON.stringify(CFG)),oldPhotos=[];const oldKeys=await photoOp('all');for(const key of oldKeys)oldPhotos.push([key,await photoOp('get',key)]);try{await photoOp('clear');for(const [key,blob] of backup.images)await photoOp('put',key,blob);const o=backup.parsed;S={done:o.S.done||{},perks:o.S.perks||{},rep:o.S.rep||{},rlog:(Array.isArray(o.S.rlog)?o.S.rlog:[]).filter(l=>l&&SK[l.sk]&&typeof l.x==='number'&&typeof l.t==='number'),seen:o.S.seen||{},cool:o.S.cool||{},enc:o.S.enc||null,achievements:o.S.achievements||{},equippedTitle:o.S.equippedTitle||'',destDraws:validDict(o.S.destDraws),destHistory:validDict(o.S.destHistory),destHub:DEST_HUBS[o.S.destHub]?o.S.destHub:'all',home:validHome(o.S.home)?o.S.home:null,daily:validDict(o.S.daily),dailyIntro:validDict(o.S.dailyIntro)};syncHome();syncAchievements(false);Q.forEach(q=>q.rep&&regen(q));save();if(backup.settings&&typeof backup.settings==='object'&&!Array.isArray(backup.settings)){for(const k of ['fx','snd','ui','hap','auto','theme','seasonal'])if(Object.prototype.hasOwnProperty.call(backup.settings,k))CFG[k]=backup.settings[k];cfgSave();applyTheme()}resetPhotoDraft();V.set=false;V.bk='';V.fullPending=null;V.tab='quests';render()}catch(err){S=oldState;save();Object.assign(CFG,oldSettings);cfgSave();try{await photoOp('clear');for(const [key,blob] of oldPhotos)if(blob)await photoOp('put',key,blob)}catch(e){throw Error('Restore failed and photograph rollback was interrupted. Your previous backup may be needed: '+err.message)}throw err}}
 function downloadPhotoBackup(){return photoOp('all').then(async keys=>{const photos=[];for(const key of keys){const blob=await photoOp('get',key);if(!blob)continue;const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(blob)});photos.push({key,data})}const data=JSON.stringify({format:'WL-PHOTOS-1',photos});const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='wayward-photos-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);toast('Photo backup ready',photos.length+' photographs exported. Keep this alongside your progress code.')})}
 async function restorePhotoBackup(file){if(file.size>180*1024*1024)throw Error('Photo backup exceeds the 180 MB limit.');const data=JSON.parse(await file.text());if(data.format!=='WL-PHOTOS-1')throw Error('Not a valid Wayward photo backup.');const entries=validPhotoEntries(data.photos);const images=[];for(const entry of entries){const blob=await(await fetch(entry.data)).blob();if(blob.type!=='image/jpeg'||blob.size>8*1024*1024)throw Error('Invalid photograph in backup.');images.push([entry.key,blob])}for(const [key,blob] of images)await photoOp('put',key,blob);return images.length}
 const QUEST_VARIATIONS={
@@ -1557,6 +1574,18 @@ function momentBoard(){
  if(!featured.length&&!soon.length)return '';
  return `<section class="moment-board" aria-label="Adventures of the moment"><div class="moment-head"><span class="ci">✦ ${featured.length?'Adventures of the Moment':'Coming Soon'}</span>${featured.length?'<small>Fleeting opportunities</small>':''}</div>${featured.length?`<div class="moment-list">${cards}</div>`:''}${soon.length?`<p class="moment-note">${featured.length?'Coming soon · ':''}${esc(soon.slice(0,2).join(' · '))}</p>`:''}</section>`;
 }
+// Small, entirely optional daily rituals. A new local calendar day resets them.
+const dailyKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+const DAILY_RITUALS={
+ exercise:{name:'Exercise',sk:'vigour',explain:'Complete some exercise today, at any level that suits you. Tap once after exercising to claim 2 XP. This is optional and resets each day.'},
+ meditate:{name:'Meditate',sk:'spirit',explain:'Take a little time to meditate today, however briefly. Tap once afterwards to claim 2 XP. This is optional and resets each day.'}
+};
+function dailyRituals(){
+ const today=dailyKey();
+ const exerciseIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9v6m3-9v12m3-9v6m8-6v6m3-9v12m3-9v6M8 12h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+ const meditateIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10q4 3 8 0M12 10v5M9 14l-5 4 5 2 3-2 3 2 5-2-5-4M5 19l4-2m10 2-4-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ return `<div class="daily-rituals" aria-label="Optional daily activities"><span class="daily-ritual-label">Daily moments <small>Optional · +2 XP each</small></span><div class="daily-ritual-buttons">${Object.entries(DAILY_RITUALS).map(([id,item])=>{const done=S.daily[id]===today;return `<button type="button" class="daily-ritual ${done?'daily-complete':''}" data-daily="${id}" ${done?'disabled':''} aria-label="${done?item.name+' completed today': 'Complete '+item.name+' for 2 XP'}">${id==='exercise'?exerciseIcon:meditateIcon}<span>${done?'✓ ':''}${item.name}</span><small>${done?'Done today':'+2 XP'}</small></button>`}).join('')}</div></div>`;
+}
 function quests(){
   const fs=[["all","All"],...Object.keys(SK).map(k=>[k,SK[k].n])];
   const term=(V.qSearch||'').trim().toLocaleLowerCase();
@@ -1586,7 +1615,7 @@ function quests(){
     ${!inRange(q)?`<p>This lies beyond your range of ${reach()} miles. Learn range perks in the Skills tab to explore further.</p>`:done?`<p>Completed on ${esc(done.d)}.${done.n?` “${esc(done.n)}”`:""}</p><div data-photo-display="${photoKey(q.id)}"></div>${photoInput(photoKey(q.id))}`:`<label for="note">Inscribe a line in your chronicle (optional)</label><input class="field" id="note" maxlength="200" placeholder="What did you notice?">${has("f2")?`<label><input type="checkbox" id="fr"> A friend joined me (+25%)</label><br><br>`:""}${photoInput("draft")}<div id="photo-draft-view"></div>${gpsQuestPanel(q)}<button class="go" data-done="${q.id}">Seal the quest</button>`}
     </div>`;
   }else d=`<div class="detail empty">No quests here yet.</div>`;
-  return momentBoard()+heralds()+tidings()+rumours()+`<div class="split"><div><div class="chips">${chips}</div>${finder}<div class="list">${items}</div>${dsec?`<div class="dlist">${dsec}</div>`:""}</div><div class="dw${V.open?" open":""}"><button class="back" data-close="1">Back to the list</button>${d}</div></div>`;
+  return dailyRituals()+momentBoard()+heralds()+tidings()+rumours()+`<div class="split"><div><div class="chips">${chips}</div>${finder}<div class="list">${items}</div>${dsec?`<div class="dlist">${dsec}</div>`:""}</div><div class="dw${V.open?" open":""}"><button class="back" data-close="1">Back to the list</button>${d}</div></div>`;
 }
 function skills(){
   return `<div>`+Object.keys(SK).map(k=>{
@@ -1682,7 +1711,7 @@ async function eraseLedgerData(){
   const remaining=await photoOp('all');
   if(remaining.length)throw Error(remaining.length+' photographs remain in storage.');
   resetPhotoDraft();
-  S={done:{},perks:{},rep:{},rlog:[],seen:{},achievements:{},equippedTitle:"",destDraws:{},destHistory:{},destHub:"all",home:null};syncHome();
+  S={done:{},perks:{},rep:{},rlog:[],seen:{},achievements:{},equippedTitle:"",destDraws:{},destHistory:{},destHub:"all",home:null,daily:{},dailyIntro:{}};syncHome();
   Q.forEach(q=>q.rep&&regen(q));
   const saved=save();
   V.wipe=false;V.reset=false;V.set=false;V.tab='quests';V.dn=false;V.fpick=null;V.fmsg='';
@@ -1711,6 +1740,20 @@ document.addEventListener("click",async e=>{
   if(el=g('[data-full-export]')){el.disabled=true;try{const count=await exportAllBackup();toast('Complete backup downloaded','Progress and '+count+' photographs included.')}catch(err){toast('Backup failed',err.message)}finally{el.disabled=false}return}
   if(el=g('[data-full-import]')){document.getElementById('full-backup-input')?.click();return}
   if(el=g('[data-dest-reroll]')){if(sealingQuests.size)return;const type=el.dataset.destReroll;if(DEST_TYPES[type]){drawDestination(type,true);const q=Q.find(x=>x.destType===type);if(q)regen(q);save();render()}return}
+  if(el=g('[data-daily]')){
+    const id=el.dataset.daily,ritual=DAILY_RITUALS[id],today=dailyKey();
+    if(!ritual||S.daily[id]===today)return;
+    if(!S.dailyIntro[id]){
+      const accepted=confirm(ritual.name+' · Daily moment\\n\\n'+ritual.explain+'\\n\\nMark as complete now?');
+      S.dailyIntro[id]=true;save();
+      if(!accepted){render();return}
+    }
+    const rec={id:'daily-'+id,title:ritual.name,sk:ritual.sk,place:'Daily moment',d:dstr(),t:Date.now(),x:2,gps:'not-required'};
+    const used=new Set(S.rlog.map(e=>e.t));while(used.has(rec.t))rec.t++;
+    S.rlog.push(rec);S.daily[id]=today;save();syncAchievements(false);
+    sfx('tick');hap(20);toast(ritual.name+' complete','+2 XP · Available again tomorrow');
+    render();return;
+  }
   if(el=g('[data-qclear]')){V.qSearch='';V.qStatus='all';V.qDifficulty='all';V.qLocation='all';V.qSort='default';return render()}
   if(el=g('[data-photo-export]')){try{await downloadPhotoBackup()}catch(err){toast('Photo backup failed',err.message)}return}
   if(el=g('[data-photo-import]')){document.getElementById('photo-backup-input')?.click();return}
@@ -1728,7 +1771,7 @@ document.addEventListener("click",async e=>{
   if(el=g('[data-bk]')){const v=el.dataset.bk;
    if(v==='copy'){const c=saveCode();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(c).then(()=>toast('Copied','Your save code is on the clipboard.'),()=>toast('Copy blocked','Select the code and copy it by hand.'));else toast('Copy blocked','Select the code and copy it by hand.');return}
    if(v==='check'){const ta=document.getElementById('rcode'),o=readCode(ta&&ta.value);if(o){V.rpend=o;const n=Object.keys(o.S.done||{}).length+(Array.isArray(o.S.rlog)?o.S.rlog.length:0);V.rsum='Found a save from '+new Date(o.t).toLocaleDateString('en-GB')+' with '+n+' deeds recorded. Restoring will replace your current progress.';V.bkmsg=''}else V.bkmsg='That code could not be read. Check that you pasted all of it.';return render()}
-   if(v==='apply'){resetPhotoDraft();const o=V.rpend;S={done:o.S.done||{},perks:o.S.perks||{},rep:o.S.rep||{},rlog:(Array.isArray(o.S.rlog)?o.S.rlog:[]).filter(l=>l&&SK[l.sk]&&typeof l.x==='number'&&typeof l.t==='number'),seen:o.S.seen||{},cool:o.S.cool||{},enc:o.S.enc||null,achievements:o.S.achievements||{},equippedTitle:o.S.equippedTitle||"",destDraws:validDict(o.S.destDraws),destHistory:validDict(o.S.destHistory),destHub:DEST_HUBS[o.S.destHub]?o.S.destHub:"all",home:validHome(o.S.home)?o.S.home:null};syncHome();syncAchievements(false);Q.forEach(q=>q.rep&&regen(q));save();V.rpend=null;V.bk='';V.set=false;toast('Save restored','Your Wayward journey has been restored.');return render()}
+   if(v==='apply'){resetPhotoDraft();const o=V.rpend;S={done:o.S.done||{},perks:o.S.perks||{},rep:o.S.rep||{},rlog:(Array.isArray(o.S.rlog)?o.S.rlog:[]).filter(l=>l&&SK[l.sk]&&typeof l.x==='number'&&typeof l.t==='number'),seen:o.S.seen||{},cool:o.S.cool||{},enc:o.S.enc||null,achievements:o.S.achievements||{},equippedTitle:o.S.equippedTitle||"",destDraws:validDict(o.S.destDraws),destHistory:validDict(o.S.destHistory),destHub:DEST_HUBS[o.S.destHub]?o.S.destHub:"all",home:validHome(o.S.home)?o.S.home:null,daily:validDict(o.S.daily),dailyIntro:validDict(o.S.dailyIntro)};syncHome();syncAchievements(false);Q.forEach(q=>q.rep&&regen(q));save();V.rpend=null;V.bk='';V.set=false;toast('Save restored','Your Wayward journey has been restored.');return render()}
    V.bk=v;V.rpend=null;V.bkmsg='';return render()}
   if(el=g('[data-fate]')){V.fo=!V.fo;return render()}
   if(el=g('[data-ft]')){V.ft=el.dataset.ft;return render()}
@@ -1767,6 +1810,7 @@ document.addEventListener("click",async e=>{
   if(el=g("[data-f]")){V.f=el.dataset.f;return render()}
   if(el=g("[data-done]")){
     const q=Q.find(x=>x.id===el.dataset.done);if(!q||S.done[q.id]||sealingQuests.has(q.id)||!inRange(q)||!vis(q))return;
+    if(q.id==='rwater'&&!photoDraft){toast('Photograph needed','Add a photograph of the water before sealing this quest.');return}
     sealingQuests.add(q.id);const seal=el;seal.disabled=true;const status=document.getElementById('gps-result');if(status){status.hidden=false;status.textContent='Checking your location…';}
     let proof;try{proof=await verifyQuestGPS(q)}catch(err){if(status)status.textContent=err.message;toast('Location not verified',err.message);seal.disabled=false;sealingQuests.delete(q.id);return}
     const completedQuest={...q};
