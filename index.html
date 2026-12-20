@@ -460,6 +460,9 @@ input,select,textarea{max-width:100%;border-radius:3px}
 @media(max-width:450px){.daily-moment-alert{font-size:.68rem;max-width:140px}.daily-rituals{column-gap:8px}}
 @media(prefers-reduced-motion:reduce){.q.q-moment{transition:none}}
 
+/* Main-tab swipe motion is clipped only during the animation.
+   No extra scroll container or ancestor touch-action on the map. */
+#tab-viewport.tab-swipe-clipped{overflow-x:clip;overflow-y:visible}
 /* Touch-friendly Chronicle gallery with a real sliding photograph transition. */
 .gallery-lightbox{z-index:10030;touch-action:pan-y;gap:0;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px))}
 .gallery-toolbar{width:100%;max-width:900px;display:flex;align-items:center;justify-content:space-between;color:#e8d5a9;font-family:Cinzel,serif;font-size:.85rem;padding-bottom:12px}
@@ -508,7 +511,7 @@ input,select,textarea{max-width:100%;border-radius:3px}
 </svg></div>
   <div id="compass"></div>
   <nav id="nav"></nav>
-  <div id="app"></div>
+  <div id="tab-viewport"><div id="app"></div></div>
 </main>
 <div id="welcome-root"></div>
 <div id="modal"></div>
@@ -1532,9 +1535,21 @@ function compass(){
   const near=q&&q.b!=null?`${esc(q.t)}, ${q.mi} miles away`:"Pick a quest to see where it lies";
   document.getElementById("compass").innerHTML=`<div class="compass" tabindex="0" aria-label="Compass">${t}</div><div class="read"><span>Facing ${card(h)}, ${Math.round(((h%360)+360)%360)} degrees from Aberavon</span><span>${near}</span></div>`;
 }
+const MAIN_TABS=[["quests","Quests"],["map","Map"],["skills","Skills"],["journal","Chronicle"]];
 function nav(){
-  const T=[["quests","Quests"],["map","Map"],["skills","Skills"],["journal","Chronicle"]];
-  document.getElementById("nav").innerHTML=T.map(([k,n])=>`<button data-tab="${k}" aria-current="${V.tab===k}">${n}</button>`).join("");
+  document.getElementById("nav").innerHTML=MAIN_TABS.map(([k,n])=>`<button data-tab="${k}" aria-current="${V.tab===k}">${n}</button>`).join("");
+}
+function selectMainTab(tab,fromSwipe=false){
+  if(!MAIN_TABS.some(([id])=>id===tab))return;
+  if(fromSwipe)V.open=false;
+  V.tab=tab;V.reset=false;
+  render();
+  // A fresh swipe opens the tab at the top, not partway down a long list.
+  if(fromSwipe){
+    try{window.scrollTo({top:0,left:0,behavior:'instant'})}
+    catch(e){window.scrollTo(0,0)}
+  }
+  if(V.tab==="map")centerMapOnHome();
 }
 // GPS is requested only when the user seals a location-specific quest.
 // Quest coordinates are approximate centres, not proof that objectives were performed.
@@ -1700,6 +1715,7 @@ function skills(){
 }
 document.addEventListener('toggle',e=>{if(e.target.matches?.('.journal-entry')){const entries=[...document.querySelectorAll('.journal-entry')];const i=entries.indexOf(e.target);const row=e.target.querySelector('summary');if(i>=0){const all=[...Q.filter(q=>S.done[q.id]).map(q=>({...S.done[q.id]})),...S.rlog].sort((a,b)=>b.t-a.t);if(e.target.open&&all[i])V.journalExpanded=String(all[i].t)+'-'+i;else if(!e.target.open)V.journalExpanded=null;}}},true);
 function render(){
+  cancelMainTabSwipe();
   if(V.tab==='rumours')V.tab='quests';
   document.documentElement.classList.toggle('wayward-quest-list',V.tab==='quests'&&!V.open&&!V.set);
   const app=document.getElementById("app");
@@ -1879,7 +1895,7 @@ document.addEventListener("click",async e=>{
     const q=Q.find(x=>x.id===id);if(q&&q.b!=null)V.h=q.b;
     V.tab="quests";return render();
   }
-  if(el=g("[data-tab]")){V.tab=el.dataset.tab;V.reset=false;render();if(V.tab==="map")centerMapOnHome();return}
+  if(el=g("[data-tab]")){selectMainTab(el.dataset.tab);return}
   if(el=g("[data-f]")){V.f=el.dataset.f;return render()}
   if(el=g("[data-done]")){
     const q=Q.find(x=>x.id===el.dataset.done);if(!q||S.done[q.id]||sealingQuests.has(q.id)||!inRange(q)||!vis(q))return;
@@ -2195,6 +2211,144 @@ document.addEventListener('touchend',e=>{
  }else resetQuestSwipe(start);
 },{passive:true});
 document.addEventListener('touchcancel',()=>{const start=questSwipe;questSwipe=null;resetQuestSwipe(start)},{passive:true});
+// Main-tab swipes use their own gesture candidate. Never hand a touch that
+// started on the map, a quest detail or an overlay to tab navigation.
+let mainTabGesture=null,mainTabAnimation=null,mainTabPainted=false,mainTabClickGuard=0;
+const mainTabSwipeZone='#app,main .top,main .season-landscape';
+const mainTabSwipeExcluded='#compass,nav,.mapw,.map,.dw.open,.photo-lightbox,.mod,.welcome-layer,.quest-celebration,#daily-intro-layer,input,textarea,select,[contenteditable],[role="slider"],a';
+const mainTabScrollY=()=>window.scrollY ?? document.scrollingElement?.scrollTop ?? 0;
+function canSwipeMainTabs(){
+ return window.matchMedia('(max-width:760px)').matches&&
+  MAIN_TABS.some(([id])=>id===V.tab)&&!(V.tab==='quests'&&V.open)&&
+  !V.set&&!welcomeShown&&!gallery&&!questSwipeClosing&&!resetInProgress&&
+  !sealingQuests.size&&!document.querySelector('#daily-intro-layer,.quest-celebration,.photo-lightbox,.welcome-layer')&&
+  (window.visualViewport?.scale??1)<1.05;
+}
+function onMainTabSwipeSurface(target){
+ if(!target?.closest?.(mainTabSwipeZone)||target.closest(mainTabSwipeExcluded))return false;
+ // Reserve native scrolling for any horizontally scrollable element, not
+ // just the map. No touch-action restrictions are placed on its ancestors.
+ for(let el=target;el&&el!==document.body;el=el.parentElement){
+  if(el.scrollWidth>el.clientWidth+2&&/auto|scroll/.test(getComputedStyle(el).overflowX))return false;
+ }
+ return true;
+}
+function clearMainTabMotion(){
+ const animation=mainTabAnimation;
+ mainTabAnimation=null;
+ if(animation)animation.cancel();
+ if(mainTabPainted){
+  document.getElementById('app').style.removeProperty('transform');
+  document.getElementById('tab-viewport').classList.remove('tab-swipe-clipped');
+  mainTabPainted=false;
+ }
+}
+function cancelMainTabSwipe(){
+ if(mainTabGesture?.axis==='horizontal')mainTabClickGuard=Date.now()+400;
+ mainTabGesture=null;
+ clearMainTabMotion();
+}
+function paintMainTabSwipe(offset){
+ if(!swipeMotionOK())return;
+ const app=document.getElementById('app');
+ document.getElementById('tab-viewport').classList.add('tab-swipe-clipped');
+ mainTabPainted=true;
+ app.style.transform=`translate3d(${offset}px,0,0)`;
+}
+function settleMainTabMotion(from,duration=190,entering=false){
+ clearMainTabMotion();
+ if(!swipeMotionOK()||!from)return;
+ const app=document.getElementById('app');
+ if(typeof app.animate!=='function')return;
+ document.getElementById('tab-viewport').classList.add('tab-swipe-clipped');
+ mainTabPainted=true;
+ let animation;
+ try{animation=app.animate([
+  {transform:`translate3d(${from}px,0,0)`,opacity:entering?0.85:1},
+  {transform:'translate3d(0,0,0)',opacity:1}
+ ],{duration,easing:'cubic-bezier(.18,.75,.25,1)'});}
+ catch(e){clearMainTabMotion();return}
+ mainTabAnimation=animation;
+ animation.onfinish=animation.oncancel=()=>{
+  if(mainTabAnimation!==animation)return;
+  mainTabAnimation=null;
+  clearMainTabMotion();
+ };
+}
+function mainTabDestination(dx){
+ const i=MAIN_TABS.findIndex(([id])=>id===V.tab);
+ return i<0?null:MAIN_TABS[i+(dx<0?1:-1)]?.[0]??null;
+}
+document.addEventListener('touchstart',e=>{
+ cancelMainTabSwipe();
+ mainTabClickGuard=0;
+ if(e.touches.length!==1||!canSwipeMainTabs()||!onMainTabSwipeSurface(e.target))return;
+ const t=e.touches[0];
+ // Leave Safari's edge/back gesture to Safari; a tab swipe begins inside.
+ if(t.clientX<22||t.clientX>window.innerWidth-22)return;
+ mainTabGesture={id:t.identifier,tab:V.tab,x:t.clientX,y:t.clientY,
+  scroll:mainTabScrollY(),axis:null,offset:0,at:Date.now()};
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+ const p=mainTabGesture;
+ if(!p)return;
+ if(e.touches.length!==1||V.tab!==p.tab||!canSwipeMainTabs()){cancelMainTabSwipe();return}
+ const t=e.touches[0];if(t.identifier!==p.id){cancelMainTabSwipe();return}
+ const dx=t.clientX-p.x,dy=t.clientY-p.y,ax=Math.abs(dx),ay=Math.abs(dy);
+ // Native vertical scrolling or the existing pull-to-refresh owns this touch.
+ if(pullRefresh?.axis==='vertical'||Math.abs(mainTabScrollY()-p.scroll)>12){
+  cancelMainTabSwipe();return;
+ }
+ if(!p.axis){
+  if(Math.max(ax,ay)<12)return;
+  if(ax>=ay*1.5){
+   p.axis='horizontal';
+   // A horizontal tab gesture cannot also arm pull-to-refresh.
+   pullRefresh=null;resetPullIndicator();
+  }else{
+   // Be conservative with diagonal movement; it belongs to normal scrolling.
+   p.axis='other';return;
+  }
+ }
+ if(p.axis!=='horizontal')return;
+ if(e.cancelable)e.preventDefault();
+ const hasNeighbour=Boolean(mainTabDestination(dx));
+ const max=hasNeighbour?92:20;
+ const resistance=hasNeighbour?0.65:0.18;
+ p.offset=Math.sign(dx)*Math.min(max,ax*resistance);
+ paintMainTabSwipe(p.offset);
+},{passive:false});
+document.addEventListener('touchend',e=>{
+ const p=mainTabGesture;mainTabGesture=null;
+ if(!p)return;
+ const t=Array.from(e.changedTouches).find(t=>t.identifier===p.id);
+ if(!t||e.touches.length||V.tab!==p.tab||!canSwipeMainTabs()){
+  clearMainTabMotion();return;
+ }
+ if(p.axis!=='horizontal'){clearMainTabMotion();return}
+ mainTabClickGuard=Date.now()+400;
+ const dx=t.clientX-p.x,dy=t.clientY-p.y;
+ const dest=mainTabDestination(dx);
+ const threshold=Math.max(72,Math.min(100,window.innerWidth*.20));
+ const commit=dest&&Math.abs(dx)>=threshold&&Math.abs(dx)>=Math.abs(dy)*1.3&&
+  Math.abs(mainTabScrollY()-p.scroll)<=12&&Date.now()-p.at<1800;
+ if(!commit){settleMainTabMotion(p.offset,155);return}
+ // Reuse the actual tab navigation, including Home-centering for Map.
+ // Render once, then slide in the incoming tab. No cloned DOM or saves.
+ clearMainTabMotion();
+ if(CFG.ui)sfx('tick');
+ selectMainTab(dest,true);
+ const offset=(dx<0?1:-1)*Math.min(100,window.innerWidth*.25);
+ settleMainTabMotion(offset,210,true);
+},{passive:true});
+document.addEventListener('touchcancel',cancelMainTabSwipe,{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelMainTabSwipe()});
+// A completed or resisted swipe on a quest card is not a tap. A genuine
+// subsequent touch clears this guard so buttons and links stay responsive.
+document.addEventListener('click',e=>{
+ if(mainTabClickGuard>Date.now()&&e.detail>0){e.preventDefault();e.stopImmediatePropagation()}
+},true);
+
 document.addEventListener('click',e=>{if(e.target.classList?.contains('quest-celebration'))e.target.remove()});
 // Keep moment-sensitive availability current while avoiding disruption to typing or quest completion.
 setInterval(()=>{if(V.tab==='quests'&&!V.open&&!document.activeElement?.matches('input,textarea,select')&&!sealingQuests.size)render()},60000);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wayward-pwa-v31-gallery-label-fix';
+const CACHE_NAME = 'wayward-pwa-v32-main-tab-swipe';
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './wayward-background.mp3', './icons/icon-192-compass-v3.png', './icons/icon-512-compass-v3.png', './icons/icon-512-maskable-compass-v3.png', './icons/apple-touch-icon-compass-v3.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
