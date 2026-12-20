@@ -427,8 +427,8 @@ input,select,textarea{max-width:100%;border-radius:3px}
 
 /* Compact, optional daily rituals above the quest catalogue */
 .daily-rituals{margin:0 0 12px;padding:12px 14px;border:1px solid var(--line,rgba(177,155,109,.25));border-radius:16px;background:var(--panel,rgba(25,30,34,.65));display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.daily-ritual-label{font-family:inherit;font-weight:700;font-size:.9rem;letter-spacing:.02em}
-.daily-ritual-label small{display:block;font-size:.72rem;font-weight:400;opacity:.68;margin-top:3px}
+.daily-ritual-label{font-family:inherit;font-weight:700;font-size:.9rem;letter-spacing:.02em;color:#d6a85c}
+.daily-ritual-label small{display:block;font-size:.72rem;font-weight:400;opacity:1;color:var(--text,#f4efe6);margin-top:3px}
 .daily-ritual-buttons{display:flex;gap:8px;flex-wrap:wrap}
 .daily-ritual{display:flex;align-items:center;gap:6px;border:1px solid var(--line,rgba(177,155,109,.4));border-radius:999px;background:rgba(147,126,86,.12);color:inherit;padding:8px 11px;cursor:pointer;font-size:.78rem}
 .daily-ritual svg{width:19px;height:19px;flex:none}
@@ -1615,7 +1615,7 @@ function quests(){
     ${!inRange(q)?`<p>This lies beyond your range of ${reach()} miles. Learn range perks in the Skills tab to explore further.</p>`:done?`<p>Completed on ${esc(done.d)}.${done.n?` “${esc(done.n)}”`:""}</p><div data-photo-display="${photoKey(q.id)}"></div>${photoInput(photoKey(q.id))}`:`<label for="note">Inscribe a line in your chronicle (optional)</label><input class="field" id="note" maxlength="200" placeholder="What did you notice?">${has("f2")?`<label><input type="checkbox" id="fr"> A friend joined me (+25%)</label><br><br>`:""}${photoInput("draft")}<div id="photo-draft-view"></div>${gpsQuestPanel(q)}<button class="go" data-done="${q.id}">Seal the quest</button>`}
     </div>`;
   }else d=`<div class="detail empty">No quests here yet.</div>`;
-  return dailyRituals()+momentBoard()+heralds()+tidings()+rumours()+`<div class="split"><div><div class="chips">${chips}</div>${finder}<div class="list">${items}</div>${dsec?`<div class="dlist">${dsec}</div>`:""}</div><div class="dw${V.open?" open":""}"><button class="back" data-close="1">Back to the list</button>${d}</div></div>`;
+  return momentBoard()+heralds()+tidings()+dailyRituals()+`<div class="split"><div><div class="chips">${chips}</div>${finder}<div class="list">${items}</div>${dsec?`<div class="dlist">${dsec}</div>`:""}</div><div class="dw${V.open?" open":""}"><button class="back" data-close="1">Back to the list</button>${d}</div></div>`;
 }
 function skills(){
   return `<div>`+Object.keys(SK).map(k=>{
