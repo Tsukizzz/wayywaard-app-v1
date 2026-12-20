@@ -1825,7 +1825,7 @@ document.addEventListener("click",async e=>{
   if(el=g("[data-dn]")){V.dn=!V.dn;return render()}
   if(el=g("[data-skyt]")){V.skyo=!V.skyo;return render()}
   if(el=g("[data-sky]"))return readSkies();
-  if(el=g("[data-close]")){V.open=false;return render()}
+  if(el=g("[data-close]")){questSwipeClosing=false;V.open=false;return render()}
   if(el=g("[data-enc]")){if(S.enc&&el.dataset.enc==="1"){const e=ENC[S.enc.i],b=lvl(xpOf(e.sk)),L0=CL();S.rlog.push({id:"enc",title:"Encounter: "+tc(e.t.split(":")[0]),sk:e.sk,place:S.enc.at,d:dstr(),n:"",t:Date.now(),x:e.x});S.enc=null;syncAchievements(true);save();toast("Encounter resolved",`+${e.x} ${SK[e.sk].n}${lvl(xpOf(e.sk))>b?". A skill point awaits.":""}`);if(CL()>L0){sfx('level');hap([40,60,40,60,140]);lvlBurst(CL())}else{sfx('perk');hap(30)}}else{S.enc=null;save()}return render()}
   if(el=g("[data-m]")){
     e.preventDefault();
@@ -1886,28 +1886,55 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener('input',e=>{if(e.target.id==='quest-search'){V.qSearch=e.target.value;const pos=e.target.selectionStart;render();const el=document.getElementById('quest-search');if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(err){}}}});
 document.addEventListener('change',async e=>{const el=e.target;if(el.id==='destination-hub'){if(sealingQuests.size)return;if(DEST_HUBS[el.value]){S.destHub=el.value;for(const type of Object.keys(DEST_TYPES)){delete S.destDraws[type];const q=Q.find(x=>x.destType===type);if(q)regen(q)}save();render()}return}if(el.matches('[data-qfilter]')){V[el.dataset.qfilter]=el.value;render();return}if(el.id==='full-backup-input'){const file=el.files?.[0];if(!file)return;el.value='';try{const backup=await restoreAllBackup(file);const count=Object.keys(backup.parsed.S.done||{}).length+(backup.parsed.S.rlog||[]).length;if(!confirm('Restore '+count+' recorded deeds and '+backup.images.length+' photographs? This replaces all current progress and Chronicle photos. Export your current backup first.'))return;await applyAllBackup(backup);toast('Complete backup restored','Your progress and photographs have been restored.')}catch(err){toast('Restore failed',err.message)}return} if(el.matches('[data-photo-input]')){if(sealingQuests.size){toast('Quest is being sealed','Please wait for location verification to finish.');el.value='';return}const file=el.files&&el.files[0];if(!file)return;const key=el.dataset.photoInput;try{const blob=await compressPhoto(file);if(key==='draft'){resetPhotoDraft();photoDraft=blob;photoDraftURL=URL.createObjectURL(blob);showPhotoDraft()}else{await photoOp('put',key,blob);toast('Memory saved','Photograph attached to the Chronicle.');render()}}catch(err){toast('Photo could not be saved',err.message)}el.value='';return}if(el.id==='photo-backup-input'){const file=el.files&&el.files[0];if(!file)return;try{const count=await restorePhotoBackup(file);toast('Photographs restored',count+' memories imported.');render()}catch(err){toast('Photo restore failed',err.message)}el.value=''}});
-// iPhone convenience: swipe right to return from a quest to its list.
-// Only the quest detail overlay is eligible; vertical scrolling, controls,
-// and horizontal sliders are left alone.
-let questSwipe=null;
+// Mobile quest detail: follow the finger during a right swipe, then glide
+// away on success or spring back when the gesture is cancelled.
+let questSwipe=null, questSwipeClosing=false;
+const swipeMotionOK=()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function resetQuestSwipe(start){
+ if(!start?.panel?.isConnected)return;
+ start.panel.style.transition=swipeMotionOK()?'transform 180ms ease-out':'';
+ start.panel.style.transform='translate3d(0,0,0)';
+ start.panel.style.boxShadow='';
+ const panel=start.panel;
+ setTimeout(()=>{if(panel.isConnected&&!questSwipeClosing){panel.style.transition='';panel.style.transform='';}},200);
+}
 document.addEventListener('touchstart',e=>{
  questSwipe=null;
- if(V.tab!=='quests'||!V.open||e.touches.length!==1||V.set)return;
+ if(questSwipeClosing||V.tab!=='quests'||!V.open||e.touches.length!==1||V.set)return;
  const panel=e.target.closest('.dw.open');
  if(!panel||!window.matchMedia('(max-width:760px)').matches)return;
  if(e.target.closest('input,textarea,select,button,a,[contenteditable],.photo-lightbox'))return;
  const t=e.touches[0];
- questSwipe={x:t.clientX,y:t.clientY,at:Date.now(),panel};
+ questSwipe={x:t.clientX,y:t.clientY,at:Date.now(),panel,axis:null,dx:0};
 },{passive:true});
+document.addEventListener('touchmove',e=>{
+ const start=questSwipe;
+ if(!start||!start.panel.isConnected||e.touches.length!==1)return;
+ const t=e.touches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
+ if(!start.axis&&Math.max(Math.abs(dx),Math.abs(dy))>12){
+  start.axis=dx>0&&Math.abs(dx)>Math.abs(dy)*1.25?'right':'other';
+ }
+ if(start.axis!=='right')return;
+ if(e.cancelable)e.preventDefault();
+ start.dx=Math.max(0,dx);
+ start.panel.style.transition='none';
+ start.panel.style.transform=`translate3d(${start.dx}px,0,0)`;
+ start.panel.style.boxShadow='-8px 0 25px rgba(0,0,0,.22)';
+},{passive:false});
 document.addEventListener('touchend',e=>{
  const start=questSwipe;questSwipe=null;
- if(!start||e.changedTouches.length!==1||!start.panel.isConnected||!V.open)return;
+ if(!start||!start.panel.isConnected||!V.open||e.changedTouches.length!==1)return;
  const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
- if(dx>85&&Math.abs(dy)<Math.max(45,dx*.55)&&Date.now()-start.at<1200){
-  V.open=false;render();
- }
+ if(start.axis==='right'&&dx>85&&Math.abs(dy)<Math.max(65,dx*.65)&&Date.now()-start.at<1800){
+  questSwipeClosing=true;
+  const panel=start.panel;
+  panel.style.transition=swipeMotionOK()?'transform 210ms cubic-bezier(.2,.8,.3,1)':'none';
+  panel.style.transform='translate3d(105vw,0,0)';
+  const finish=()=>{if(!questSwipeClosing)return;questSwipeClosing=false;V.open=false;render()};
+  if(!swipeMotionOK())finish();else setTimeout(finish,220);
+ }else resetQuestSwipe(start);
 },{passive:true});
-document.addEventListener('touchcancel',()=>{questSwipe=null},{passive:true});
+document.addEventListener('touchcancel',()=>{const start=questSwipe;questSwipe=null;resetQuestSwipe(start)},{passive:true});
 document.addEventListener('click',e=>{if(e.target.classList?.contains('quest-celebration'))e.target.remove()});
 // Keep moment-sensitive availability current while avoiding disruption to typing or quest completion.
 setInterval(()=>{if(V.tab==='quests'&&!V.open&&!document.activeElement?.matches('input,textarea,select')&&!sealingQuests.size)render()},60000);
