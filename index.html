@@ -436,13 +436,27 @@ input,select,textarea{max-width:100%;border-radius:3px}
 .daily-ritual.daily-complete{opacity:.6;cursor:default}
 @media(max-width:450px){.daily-rituals{align-items:stretch}.daily-ritual-buttons{width:100%}.daily-ritual{flex:1;justify-content:center;padding:9px 7px}.daily-ritual-label{font-size:.85rem}}
 /* Daily Moments introduction uses Wayward's existing Settings dialog styling. */
-.daily-intro-layer{z-index:10020}
-.daily-intro-panel{border-radius:12px;background:var(--panel);color:var(--ink);box-shadow:0 18px 65px #0008;text-align:center;padding:26px 24px;max-width:410px}
-.daily-intro-panel h2{margin:7px 0 14px;font-size:1.4rem}
-.daily-intro-panel p{line-height:1.65}
-.daily-intro-eyebrow{color:var(--gold);font-size:.82rem;letter-spacing:.04em}
-.daily-intro-actions{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:22px}
-.daily-intro-actions .go,.daily-intro-actions .lnk{width:100%;min-height:42px}
+/* Wayward-specific Daily Moments onboarding (not a native browser alert). */
+#daily-intro-layer{position:fixed;inset:0;z-index:10020;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,7,10,.82);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+#daily-intro-layer .daily-intro-panel{position:relative;box-sizing:border-box;width:min(100%,400px);max-height:calc(100dvh - 40px);overflow-y:auto;border:1px solid var(--gold);border-radius:10px;background:var(--bg);color:var(--ink);box-shadow:0 22px 70px #000b, inset 0 0 0 5px color-mix(in srgb,var(--gold) 5%,transparent);padding:28px 23px 23px;text-align:center}
+#daily-intro-layer .daily-intro-seal{display:grid;place-items:center;margin:0 auto 14px;width:58px;height:58px;border:1px solid var(--gold);border-radius:50%;color:var(--gold);background:var(--panel)}
+#daily-intro-layer .daily-intro-seal svg{width:32px;height:32px}
+#daily-intro-layer .daily-intro-eyebrow{color:var(--gold);font-family:Cinzel,serif;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;margin:0 0 7px}
+#daily-intro-layer h2{font-family:Cinzel,serif;color:var(--gold);font-size:1.55rem;line-height:1.25;margin:0 0 15px}
+#daily-intro-layer .daily-intro-copy{font-size:.95rem;line-height:1.6;color:var(--ink);margin:0 auto 18px;max-width:310px}
+#daily-intro-layer .daily-intro-reward{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:7px 15px;color:var(--gold);font-family:Cinzel,serif;font-size:.83rem;background:var(--panel)}
+#daily-intro-layer .daily-intro-actions{display:grid;gap:10px;margin-top:23px}
+#daily-intro-layer .daily-intro-actions button{width:100%;min-height:45px;border-radius:4px;cursor:pointer}
+#daily-intro-layer .daily-intro-actions .go{background:var(--gold);color:var(--bg);border:1px solid var(--gold);font-family:Cinzel,serif;font-weight:700}
+#daily-intro-layer .daily-intro-actions .lnk{color:var(--ink);background:transparent;border:1px solid var(--line);font-family:inherit;text-decoration:none}
+
+/* Limited-time quests now live in the ordinary quest list. */
+.q.q-moment{border-color:color-mix(in srgb,var(--gold) 55%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,var(--gold) 16%,transparent),0 0 12px color-mix(in srgb,var(--gold) 14%,transparent);background:color-mix(in srgb,var(--gold) 5%,var(--panel));transition:border-color .2s,box-shadow .2s}
+.q.q-moment:hover,.q.q-moment:focus-visible{box-shadow:0 0 0 1px color-mix(in srgb,var(--gold) 30%,transparent),0 0 16px color-mix(in srgb,var(--gold) 20%,transparent)}
+.q-moment-label{display:block;color:var(--gold);font-size:.68rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;margin-bottom:5px}
+.daily-moment-alert{color:var(--gold);font-size:.72rem;line-height:1.35;font-weight:600;text-align:right;margin-left:auto}
+@media(max-width:450px){.daily-moment-alert{font-size:.68rem;max-width:140px}.daily-rituals{column-gap:8px}}
+@media(prefers-reduced-motion:reduce){.q.q-moment{transition:none}}
 </style>
 </head>
 <body>
@@ -1544,7 +1558,7 @@ function questSearchText(q){
 }
 // Surface only genuinely available time/weather quests and unfinished seasonal deeds.
 // Conditions remain authoritative: this board never bypasses cooldowns or quest visibility.
-function momentBoard(){
+function momentHighlights(){
  const now=Date.now(),entries=[];
  for(const q of Q){
   if(!q.win||!vis(q)||S.done[q.id]||!inRange(q)||(q.rep&&!cool(q.id)))continue;
@@ -1559,8 +1573,7 @@ function momentBoard(){
   });
  }
  entries.sort((a,b)=>a.weight-b.weight||a.q.t.localeCompare(b.q.t));
- const featured=entries.slice(0,3);
- const cards=featured.map(o=>`<button type="button" class="moment-card" data-sel="${esc(o.q.id)}"><span class="moment-kind">${o.kind}</span><strong>${esc(o.q.t)}</strong><small>${esc(o.detail)} · ${reward(o.q)} XP · View quest →</small></button>`).join('');
+ const featured=entries;
  const soon=[];
  const sn=sunInfo(),sunStart=sn.set-54e5,until=sunStart-now;
  const dusk=Q.find(q=>q.id==='wgold');
@@ -1579,23 +1592,26 @@ function momentBoard(){
   const days=Math.ceil((next-now)/864e5);
   if(days>=1&&days<=7)soon.push(`${e.n} begins ${next.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}`);
  }
- if(!featured.length&&!soon.length)return '';
- return `<section class="moment-board" aria-label="Adventures of the moment"><div class="moment-head"><span class="ci">✦ ${featured.length?'Adventures of the Moment':'Coming Soon'}</span>${featured.length?'<small>Fleeting opportunities</small>':''}</div>${featured.length?`<div class="moment-list">${cards}</div>`:''}${soon.length?`<p class="moment-note">${featured.length?'Coming soon · ':''}${esc(soon.slice(0,2).join(' · '))}</p>`:''}</section>`;
+
+ return {featured,soon};
 }
 // Small, entirely optional daily rituals. A new local calendar day resets them.
 const dailyKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const DAILY_RITUALS={
- exercise:{name:'Exercise',sk:'vigour',explain:'Do some exercise today, then tap Complete to earn 2 XP. This optional activity resets daily.'},
- meditate:{name:'Meditate',sk:'spirit',explain:'Take a moment to meditate today, then tap Complete to earn 2 XP. This optional activity resets daily.'}
+ exercise:{name:'Exercise',sk:'vigour',explain:'Move your body in a way that feels good. Complete this after exercising today.'},
+ meditate:{name:'Meditate',sk:'spirit',explain:'Take a moment for stillness. Complete this after meditating today.'}
 };
 function openDailyIntro(id){
  const ritual=DAILY_RITUALS[id];if(!ritual)return;
  document.querySelector('#daily-intro-layer')?.remove();
+ const icon=id==='exercise'
+  ?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 9v6m3-9v12m3-9v6m8-6v6m3-9v12m3-9v6M8 12h8"/></svg>'
+  :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M8 10q4 3 8 0M12 10v5M9 14l-5 4 5 2 3-2 3 2 5-2-5-4"/></svg>';
  const layer=document.createElement('div');
  layer.id='daily-intro-layer';layer.className='mod daily-intro-layer';
- layer.innerHTML=`<section class="mp daily-intro-panel" role="dialog" aria-modal="true" aria-labelledby="daily-intro-title" aria-describedby="daily-intro-description"><p class="tip daily-intro-eyebrow">Daily Moments · Optional</p><h2 id="daily-intro-title" class="ci">${esc(ritual.name)}</h2><p id="daily-intro-description">${esc(ritual.explain)}</p><div class="daily-intro-actions"><button type="button" class="go" data-daily-confirm="${id}">Complete · +2 XP</button><button type="button" class="lnk" data-daily-close="1">Not now</button></div></section>`;
+ layer.innerHTML=`<section class="mp daily-intro-panel" role="dialog" aria-modal="true" aria-labelledby="daily-intro-title" aria-describedby="daily-intro-description"><div class="daily-intro-seal" aria-hidden="true">${icon}</div><p class="daily-intro-eyebrow">Daily Moments</p><h2 id="daily-intro-title">${esc(ritual.name)}</h2><p id="daily-intro-description" class="daily-intro-copy">${esc(ritual.explain)}</p><span class="daily-intro-reward">✦ 2 XP · Once a day</span><div class="daily-intro-actions"><button type="button" class="go" data-daily-confirm="${id}">Complete activity</button><button type="button" class="lnk" data-daily-close="1">Not now</button></div></section>`;
  document.body.appendChild(layer);
- layer.querySelector('[data-daily-confirm]')?.focus();
+ layer.querySelector('[data-daily-confirm]')?.focus({preventScroll:true});
 }
 function closeDailyIntro(){document.getElementById('daily-intro-layer')?.remove()}
 function completeDailyRitual(id){
@@ -1606,13 +1622,18 @@ function completeDailyRitual(id){
  S.rlog.push(rec);S.daily[id]=today;save();syncAchievements(false);
  sfx('tick');hap(20);toast(ritual.name+' complete','+2 XP · Available again tomorrow');render();
 }
-function dailyRituals(){
+function dailyRituals(moment){
  const today=dailyKey();
+ const count=moment.featured.length;
+ const notice=count?`<span class="daily-moment-alert" aria-label="${count} limited-time adventure${count===1?'':'s'} available">✦ ${count} limited-time adventure${count===1?'':'s'} available</span>`:'';
+
  const exerciseIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9v6m3-9v12m3-9v6m8-6v6m3-9v12m3-9v6M8 12h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
  const meditateIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10q4 3 8 0M12 10v5M9 14l-5 4 5 2 3-2 3 2 5-2-5-4M5 19l4-2m10 2-4-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
- return `<div class="daily-rituals" aria-label="Optional daily activities"><span class="daily-ritual-label">Daily moments <small>Optional · +2 XP each</small></span><div class="daily-ritual-buttons">${Object.entries(DAILY_RITUALS).map(([id,item])=>{const done=S.daily[id]===today;return `<button type="button" class="daily-ritual ${done?'daily-complete':''}" data-daily="${id}" ${done?'disabled':''} aria-label="${done?item.name+' completed today': 'Complete '+item.name+' for 2 XP'}">${id==='exercise'?exerciseIcon:meditateIcon}<span>${done?'✓ ':''}${item.name}</span><small>${done?'Done today':'+2 XP'}</small></button>`}).join('')}</div></div>`;
+ return `<div class="daily-rituals" aria-label="Optional daily activities"><span class="daily-ritual-label">Daily moments <small>Optional · +2 XP each</small></span>${notice}<div class="daily-ritual-buttons">${Object.entries(DAILY_RITUALS).map(([id,item])=>{const done=S.daily[id]===today;return `<button type="button" class="daily-ritual ${done?'daily-complete':''}" data-daily="${id}" ${done?'disabled':''} aria-label="${done?item.name+' completed today': 'Complete '+item.name+' for 2 XP'}">${id==='exercise'?exerciseIcon:meditateIcon}<span>${done?'✓ ':''}${item.name}</span><small>${done?'Done today':'+2 XP'}</small></button>`}).join('')}</div></div>`;
 }
 function quests(){
+  const moment=momentHighlights();
+  const activeMoments=new Map(moment.featured.map(entry=>[entry.q.id,entry]));
   const fs=[["all","All"],...Object.keys(SK).map(k=>[k,SK[k].n])];
   const term=(V.qSearch||'').trim().toLocaleLowerCase();
   let list=Q.filter(q=>(V.f==='all'||q.sk===V.f)&&vis(q)&&(!term||questSearchText(q).includes(term))&&(V.qStatus==='all'||(V.qStatus==='completed'?!!S.done[q.id]:V.qStatus==='available'?!S.done[q.id]&&inRange(q):!S.done[q.id]&&!inRange(q)))&&(V.qDifficulty==='all'||q.diff===V.qDifficulty)&&(V.qLocation==='all'||(V.qLocation==='bound'?!!gpsRadius(q):!gpsRadius(q))));
@@ -1624,7 +1645,7 @@ function quests(){
   const option=(key,values)=>`<select data-qfilter="${key}" aria-label="${key}">${values.map(([v,label])=>`<option value="${v}" ${V[key]===v?'selected':''}>${label}</option>`).join('')}</select>`;
   const finder=`<div class="quest-finder"><input class="field" type="search" id="quest-search" placeholder="Search quests, food, pubs, walks…" aria-label="Search quests" value="${esc(V.qSearch||'')}"><div class="quest-filter-row">${option('qStatus',[['all','Any status'],['available','Available'],['locked','Beyond range'],['completed','Completed']])}${option('qDifficulty',[['all','Any difficulty'],['Easy','Easy'],['Moderate','Moderate'],['Hard','Hard']])}${option('qLocation',[['all','Any location'],['bound','Location bound'],['free','Anywhere']])}${option('qSort',[['default','Suggested order'],['name','Name A–Z'],['distance','Closest first'],['xp','Highest XP']])}<button class="lnk" data-qclear="1">Clear</button></div><div class="quest-filter-count">${list.length} matching quest${list.length===1?'':'s'}</div></div>`;
   const chips=fs.map(([k,n])=>`<button data-f="${k}" aria-pressed="${V.f===k}">${n}</button>`).join("");
-  const mk=x=>`<button class="q ${x.id===V.sel?"on":""} ${S.done[x.id]?"dn":""} ${!inRange(x)&&!S.done[x.id]?"lk":""}" data-sel="${x.id}"><span class="t">${esc(x.t)}</span><span class="s">${esc(x.place)}${S.done[x.id]?", completed":!inRange(x)?", beyond your range":isB(x)?", Bounty · 2× XP":lateq(x)?", dusk looms":x.win?", "+x.win:""}</span></button>`;
+  const mk=x=>`<button class="q ${activeMoments.has(x.id)?'q-moment':''} ${x.id===V.sel?"on":""} ${S.done[x.id]?"dn":""} ${!inRange(x)&&!S.done[x.id]?"lk":""}" data-sel="${x.id}">${activeMoments.has(x.id)?`<span class="q-moment-label">✦ ${esc(activeMoments.get(x.id).kind)} adventure · Available now</span>`:''}<span class="t">${esc(x.t)}</span><span class="s">${esc(x.place)}${S.done[x.id]?", completed":!inRange(x)?", beyond your range":isB(x)?", Bounty · 2× XP":lateq(x)?", dusk looms":x.win?", "+x.win:""}</span></button>`;
   const items=list.filter(x=>!S.done[x.id]).map(mk).join("")||(list.some(x=>S.done[x.id])?`<p class="tip">Matching completed deeds are listed below.</p>`:`<p class="tip">No matching quests. Try adjusting the filters.</p>`),dl=list.filter(x=>S.done[x.id]),dsec=dl.length?`<button class="dnh" data-dn="1" aria-expanded="${!!V.dn||V.qStatus==='completed'}">Completed deeds (${dl.length}) ${V.dn?"&#9652;":"&#9662;"}</button>${V.dn||V.qStatus==='completed'?dl.map(mk).join(""):""}`:"";
   let d="";
   if(q){
@@ -1641,7 +1662,7 @@ function quests(){
     ${!inRange(q)?`<p>This lies beyond your range of ${reach()} miles. Learn range perks in the Skills tab to explore further.</p>`:done?`<p>Completed on ${esc(done.d)}.${done.n?` “${esc(done.n)}”`:""}</p><div data-photo-display="${photoKey(q.id)}"></div>${photoInput(photoKey(q.id))}`:`<label for="note">Inscribe a line in your chronicle (optional)</label><input class="field" id="note" maxlength="200" placeholder="What did you notice?">${has("f2")?`<label><input type="checkbox" id="fr"> A friend joined me (+25%)</label><br><br>`:""}${photoInput("draft")}<div id="photo-draft-view"></div>${gpsQuestPanel(q)}<button class="go" data-done="${q.id}">Seal the quest</button>`}
     </div>`;
   }else d=`<div class="detail empty">No quests here yet.</div>`;
-  return momentBoard()+heralds()+tidings()+dailyRituals()+`<div class="split"><div><div class="chips">${chips}</div>${finder}<div class="list">${items}</div>${dsec?`<div class="dlist">${dsec}</div>`:""}</div><div class="dw${V.open?" open":""}"><button class="back" data-close="1">Back to the list</button>${d}</div></div>`;
+  return heralds()+tidings()+dailyRituals(moment)+`<div class="split"><div><div class="chips">${chips}</div>${finder}<div class="list">${items}</div>${dsec?`<div class="dlist">${dsec}</div>`:""}</div><div class="dw${V.open?" open":""}"><button class="back" data-close="1">Back to the list</button>${d}</div></div>`;
 }
 function skills(){
   return `<div>`+Object.keys(SK).map(k=>{
