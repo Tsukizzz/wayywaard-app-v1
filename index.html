@@ -749,7 +749,7 @@ const ENC=[
 ];
 function encounter(q){if(!S.enc&&q.ll&&Math.random()<.35){S.enc={i:Math.floor(Math.random()*ENC.length),at:q.place};save()}}
 const extra=q=>{const nr=Q.filter(x=>(x.rum||(x.cond&&!x.win))&&vis(x)&&!S.seen[x.id]);nr.forEach(x=>S.seen[x.id]=1);const u=[...Q.filter(x=>x.req===q.id&&!x.rum),...nr];return u.length?` New quest${u.length>1?"s":""} unlocked: ${u.map(x=>esc(x.t)).join(", ")}.`:""};
-const SUNLL=[51.59,-3.80];
+const SUNLL=HOME;
 function sunInfo(off){
  const ymd=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(Date.now()+(off||0)*864e5));
  const J=Date.parse(ymd+'T12:00:00Z')/864e5+2440587.5,r=Math.PI/180;
@@ -885,7 +885,7 @@ const WXL={clear:'The sky lies open and clear',cloud:'Cloud hangs heavy over the
 const tempW=t=>t<=2?'bitter frost':t<=8?'a biting chill':t<=14?'cool air':t<=20?'mild air':'warm air';
 const windW=w=>w<8?'still airs':w<18?'a steady breeze':w<30?'a strong wind':'a howling gale';
 const TDN={rising:'Rising tide',falling:'Ebbing tide',high:'High water',low:'Low water'};
-function sunIcon(){const sn=sunInfo(),n=Date.now();if(n<sn.rise||n>sn.set)return `<svg viewBox='0 0 24 24' class='ic'>${WXI.moon}</svg>`;const f=(n-sn.rise)/(sn.set-sn.rise),x=12-9*Math.cos(Math.PI*f),y=18-9*Math.sin(Math.PI*f);return `<svg viewBox='0 0 24 24' class='ic'><path d='M3 18A9 9 0 0 1 21 18M2 18h20' opacity='.55'/><circle cx='${x.toFixed(1)}' cy='${y.toFixed(1)}' r='2.4' fill='currentColor'/></svg>`}
+function sunIcon(){const sn=sunInfo(),n=Date.now();return `<svg viewBox='0 0 24 24' class='ic'>${n<sn.rise||n>=sn.set?WXI.moon:WXI.clear}</svg>`}
 function tideEv(T){return((T&&T.ev)||[]).map(e=>({type:e.type,time:e.time,t:new Date(e.date+'T'+e.time+':00').getTime()})).filter(e=>e.t===e.t).sort((a,b)=>a.t-b.t)}
 function tideNow(T){if(!T)return'';const now=Date.now(),ev=tideEv(T);if(ev.length){const nr=ev.find(e=>Math.abs(e.t-now)<=18e5);if(nr)return nr.type;const nx=ev.find(e=>e.t>now);if(nx)return nx.type==='high'?'rising':'falling'}return T.state||''}
 function tideLine(T){const now=Date.now(),ev=tideEv(T).filter(e=>e.t>now).slice(0,2);return ev.length?ev.map(e=>(e.type==='high'?'High':'Low')+' water at '+e.time).join(', then ')+'.':''}
@@ -1177,7 +1177,8 @@ function tidings(){
 }
 function heralds(){
  const sn=sunInfo(),n=Date.now(),k=getSky(),W=k&&k.w,T=TIDE&&Date.now()-TIDE.t<24*36e5&&Array.isArray(TIDE.events)&&TIDE.events.some(e=>e.time>Date.now())?TIDE:null,night=n<sn.rise||n>sn.set;
- const sv=n<sn.rise?'Dawn at '+tm(sn.rise):n>sn.set?'Night holds the land':(sn.set-n<54e5?'Dusk approaches':dur(sn.set-n)+' of light');
+ const nextDawn=n<sn.rise?sn.rise:sunInfo(1).rise;
+ const sv=night?'Dawn at '+tm(nextDawn):'Dusk at '+tm(sn.set);
  const wc=W?(W.cond==='clear'&&night?'moon':W.cond):'';
  const wv=W?(W.cond==='clear'&&night?'Starlit sky':WXN[W.cond]):'Unread';
  const nextT=T?T.events.find(e=>e.time>n):null;const ts=nextT?(nextT.type==='high'?'rising':'falling'):'';const tv=tideBusy?'Reading…':T?(nextT?(nextT.type==='high'?'Rising':'Falling'):'Read anew'):'Unread';
@@ -1791,6 +1792,7 @@ document.addEventListener('change',async e=>{const el=e.target;if(el.id==='desti
 document.addEventListener('click',e=>{if(e.target.classList?.contains('quest-celebration'))e.target.remove()});
 // Keep moment-sensitive availability current while avoiding disruption to typing or quest completion.
 setInterval(()=>{if(V.tab==='quests'&&!V.open&&!document.activeElement?.matches('input,textarea,select')&&!sealingQuests.size)render()},60000);
+setInterval(()=>{if(document.hidden)return;const old=document.querySelector('#app .hd');if(!old)return;const wrap=document.createElement('div');wrap.innerHTML=heralds();if(wrap.firstElementChild)old.replaceWith(wrap.firstElementChild)},60000);
 
 document.addEventListener("keydown",e=>{
   if(e.key==='Escape'&&document.querySelector('.quest-celebration')){document.querySelector('.quest-celebration').remove();return}
