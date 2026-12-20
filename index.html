@@ -606,14 +606,20 @@ function syncHome(){
   loc(q);
  }
 }
+async function fetchLiveJSON(url,options={},timeout=15000){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),timeout);
+ try{
+  const response=await fetch(url,{...options,signal:controller.signal});
+  const data=await response.json();
+  return {response,data};
+ }finally{clearTimeout(timer)}
+}
 async function lookupHomePostcode(raw){
  const postcode=String(raw||'').trim().toUpperCase().replace(/\s+/g,' ');
  if(!/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/.test(postcode))throw Error('Postcode error — please try again.');
- let response;
- try{response=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(postcode),{cache:'no-store'});}
- catch(e){throw Error('Postcode error — please try again.');}
- let data;
- try{data=await response.json();}
+ let response,data;
+ try{({response,data}=await fetchLiveJSON('https://api.postcodes.io/postcodes/'+encodeURIComponent(postcode),{cache:'no-store'}));}
  catch(e){throw Error('Postcode error — please try again.');}
  // postcodes.io returns HTTP 404 for terminated postcodes but includes
  // their historical coordinates in the `terminated` object.
@@ -630,8 +636,9 @@ async function lookupHomePostcode(raw){
   throw Error('That postcode is outside the current Swansea Bay map. Choose one within the mapped area.');
  return {postcode:result.postcode||postcode,ll,retired:!!retired};
 }
-async function setHomePostcode(raw){
+async function setHomePostcode(raw,form){
  const home=await lookupHomePostcode(raw);
+ if(form&&(!form.isConnected||resetInProgress||backupBusy||sealingQuests.size))throw Error("The form was closed. Please try again.");
  S.home=home;
  syncHome();
  save();
@@ -840,7 +847,7 @@ const tm=d=>d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZo
 const dur=ms=>{const m=Math.max(0,Math.round(ms/6e4));return Math.floor(m/60)+'h '+(m%60)+'m'};
 let SKY=null;try{SKY=JSON.parse(localStorage.getItem('wl-sky'))}catch(e){}
 let TIDE=null;try{TIDE=JSON.parse(localStorage.getItem('wl-tides'))}catch(e){}
-let tideBusy=false,tideError='';
+let tideBusy=false,tideError='',lastSkyAttempt=0,lastTideAttempt=0;
 const getSky=()=>SKY&&Date.now()-SKY.t<216e5?SKY:null;
 function skyState(){const sn=sunInfo(),n=Date.now(),k=getSky(),w=k&&k.w,a=[];if(n<sn.rise||n>sn.set)a.push('night');else if(n-sn.rise<54e5||sn.set-n<54e5)a.push('dusk');if(w){a.push(w.cond);if(w.wind>=20)a.push('wind');if(w.temp<=5)a.push('cold')}return a}
 ENC.push(
@@ -861,15 +868,15 @@ function skyEvent(){if(S.enc||Math.random()>.6)return;const i=pickEnc(true);if(i
 async function readSkies(auto){
  if(!auto)try{localStorage.removeItem('wl-nosky')}catch(e){}
  if(V.busy)return;
- V.busy=true;render();
+ V.busy=true;lastSkyAttempt=Date.now();refreshWeatherHeader();
  let success=false;
  try{
   // Open-Meteo provides live conditions directly; no Claude runtime or API key is needed.
   const url='https://api.open-meteo.com/v1/forecast?latitude=51.5925&longitude=-3.779&current=temperature_2m,wind_speed_10m,weather_code&temperature_unit=celsius&wind_speed_unit=mph&timezone=Europe%2FLondon';
-  const response=await fetch(url,{headers:{'Accept':'application/json'}});
+  const {response,data}=await fetchLiveJSON(url,{headers:{'Accept':'application/json'}});
   if(!response.ok)throw new Error('Weather service returned '+response.status);
-  const data=await response.json(),c=data&&data.current;
-  if(!c||!Number.isFinite(Number(c.temperature_2m))||!Number.isFinite(Number(c.wind_speed_10m))||!Number.isFinite(Number(c.weather_code)))throw new Error('Weather data was incomplete');
+  const c=data&&data.current;
+  if(!c||![c.temperature_2m,c.wind_speed_10m,c.weather_code].every(v=>v!=null&&v!==''&&Number.isFinite(Number(v))))throw new Error('Weather data was incomplete');
   const code=Number(c.weather_code);
   let cond='cloud',desc='Cloud hangs over the bay';
   if(code===0){cond='clear';desc='Clear skies over the bay'}
@@ -883,23 +890,22 @@ async function readSkies(auto){
   const asOf=observed.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'});
   SKY={...(SKY||{}),t:Date.now(),w:{cond,temp:Number(c.temperature_2m),wind:Number(c.wind_speed_10m),desc,asOf},tide:null};
   try{localStorage.setItem('wl-sky',JSON.stringify(SKY))}catch(e){}
-  skyEvent();success=true;
+  if(!resetInProgress&&!backupBusy&&!sealingQuests.size)skyEvent();success=true;
  }catch(e){if(!auto)toast('The skies stay veiled','Live weather could not be reached. Check your connection and try again.')}
- V.busy=false;render();
+ V.busy=false;refreshLiveView();
  if(!auto)readTides(false);
  return success;
 }
 // Open Waters predictions are independently refreshed so a tide API failure never affects weather.
 async function readTides(auto){
  if(tideBusy)return;
- tideBusy=true;tideError='';render();
+ tideBusy=true;tideError='';lastTideAttempt=Date.now();refreshWeatherHeader();
  let success=false;
  try{
   // Use the nearby Mumbles reference station rather than suggesting exact Aberavon readings.
   const url='https://api.openwaters.io/tides/extremes?latitude=51.5700&longitude=-3.9755&units=meters';
-  const response=await fetch(url,{headers:{'Accept':'application/json'}});
+  const {response,data}=await fetchLiveJSON(url,{headers:{'Accept':'application/json'}});
   if(!response.ok)throw new Error('HTTP '+response.status);
-  const data=await response.json();
   if(!Array.isArray(data.extremes)||!data.extremes.length||!data.station)throw new Error('No tide predictions returned');
   const station=String(data.station.name||'');
   // Reject an unexpectedly distant reference station to avoid misrepresenting tides.
@@ -913,7 +919,7 @@ async function readTides(auto){
   try{localStorage.setItem('wl-tides',JSON.stringify(TIDE))}catch(e){}
   success=true;
  }catch(e){tideError=e&&e.message?e.message:'Unable to retrieve tides';if(!auto)toast('Tides remain veiled',tideError+'. Check official tide tables.')}
- tideBusy=false;render();
+ tideBusy=false;refreshLiveView();
  return success;
 }
 
@@ -923,7 +929,7 @@ const dayWarn=q=>lateq(q)?`<p class='tip'>The light may fail you: with the road 
 const TQ=new Set(['shore','sunset','dunes','sker','cliffs','worm','light','pier']);
 const tideNote=q=>TQ.has(q.id)?`<p class='tip'>Check local tide times before setting out.</p>`:'';
 function fx(){
- const sn=sunInfo(),n=Date.now(),k=getSky(),c=k&&k.w?k.w.cond:'',night=n<sn.rise||n>sn.set;
+ const sn=sunInfo(),n=Date.now(),k=getSky(),c=k&&k.w?k.w.cond:'',night=n<sn.rise||n>=sn.set;
  let o='';
  if(night)o+="<rect width='900' height='500' fill='#050a1c' opacity='.4'/>"+Array.from({length:28},(_,i)=>`<circle class='star' cx='${(i*263)%900}' cy='${(i*97)%330}' r='${i%2?1.6:1}' style='animation-delay:${(i%7)*.4}s'/>`).join('');
  else if(c==='clear')o+="<circle cx='810' cy='55' r='110' fill='#ffd27a' opacity='.2'/><circle cx='810' cy='55' r='28' fill='#ffd27a' opacity='.6'/>";
@@ -946,8 +952,29 @@ const EVENTS=[
 {id:'calan',n:'Calan Gaeaf',from:[10,28],to:[11,2],blurb:'Winter’s Eve, when old stories walk.',q:[{sk:'lore',t:'The Winter’s Eve Tale',place:'At home',diff:'Easy',xp:45,story:'Welsh tradition tells of spirits abroad on the first night of winter.',steps:['Read or listen to a Welsh folktale','Tell the tale to someone else, or write it down','Light a lamp and end the evening'],tip:'Welsh folk tales are easy to find in libraries and online.'}]},
 {id:'rem',n:'Remembrance Week',from:[11,8],to:[11,14],blurb:'A time to honour the fallen.',q:[{sk:'spirit',t:'The Quiet Hour of Remembrance',place:'Your local memorial',diff:'Easy',xp:40,story:'A moment of silence costs nothing and means a great deal.',steps:['Visit a war memorial in your community','Read a few of the names','Keep two minutes’ silence, on the 11th if you can'],tip:'A moment is enough. Respect is the point.'}]}
 ];
-const evKey=e=>{const n=new Date(),y=n.getFullYear();for(const yy of[y-1,y]){const a=new Date(yy,e.from[0]-1,e.from[1]),b=new Date(yy+(e.wrap?1:0),e.to[0]-1,e.to[1],23,59);if(n>=a&&n<=b)return{y:yy,left:Math.ceil((b-n)/864e5)}}return null};
-EVENTS.forEach(e=>{const k=evKey(e);if(k)e.q.forEach((q,i)=>{const o={...q,id:e.id+i+'-'+k.y,ev:e.id};loc(o);Q.push(o)})});
+const evKey=e=>{const n=new Date(),y=n.getFullYear();for(const yy of[y-1,y]){const a=new Date(yy,e.from[0]-1,e.from[1]),b=new Date(yy+(e.wrap?1:0),e.to[0]-1,e.to[1]+1);if(n>=a&&n<b)return{y:yy,left:Math.ceil((b-n)/864e5)}}return null};
+// Seasonal records must remain in the XP catalogue after their window ends.
+// Restore their definitions from existing completion IDs, without reopening
+// expired adventures in the active list or making another copy of any quest.
+function syncSeasonalQuests(){
+ const wanted=new Map();
+ const doneIds=Object.keys(S.done||{});
+ for(const e of EVENTS){
+  const active=evKey(e);
+  e.q.forEach((def,i)=>{
+   const prefix=e.id+i+'-';
+   const years=new Set(doneIds.filter(id=>id.startsWith(prefix)&&/^\d{4}$/.test(id.slice(prefix.length))).map(id=>Number(id.slice(prefix.length))));
+   if(active)years.add(active.y);
+   for(const year of years){
+    const id=prefix+year;
+    wanted.set(id,{...def,id,ev:e.id,evYear:year,cond:()=>evKey(e)?.y===year});
+   }
+  });
+ }
+ for(let i=Q.length-1;i>=0;i--)if(Q[i].ev&&!wanted.has(Q[i].id))Q.splice(i,1);
+ for(const [id,q] of wanted)if(!Q.some(existing=>existing.id===id)){loc(q);Q.push(q)}
+}
+syncSeasonalQuests();
 [
 {id:'castle',t:'Echoes in Oystermouth Castle',sk:'lore',place:'Oystermouth Castle, Mumbles',ll:[51.5735,-3.9795],diff:'Moderate',xp:55,rum:'Mariners say a fortress above the pier still keeps its secrets. Walk the pier first.',cond:()=>!!S.done.pier,story:'A castle has watched over the bay for centuries.',steps:['Climb to the castle above Mumbles','Find the highest point you can reach','Look out over the bay towards Aberavon'],tip:'Check opening times and whether entry is charged.'},
 {id:'arthur',t:'The Giant’s Table',sk:'lore',place:'Arthur’s Stone, Cefn Bryn',ll:[51.588,-4.18],diff:'Hard',xp:75,rum:'Those whose legs have grown strong may find a great stone table where giants once dined.',cond:()=>lvl(xpOf('vigour'))>=3,story:'A vast capstone rests on the ridge of Cefn Bryn.',steps:['Walk up onto the Cefn Bryn ridge','Find the great capstone known as Arthur’s Stone','Sit nearby and watch the clouds'],tip:'The ridge is exposed. Check the weather and wear boots.'},
@@ -1172,7 +1199,13 @@ function sfx(k){
 }
 const hap=p=>{if(CFG.hap&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}};
 function saveCode(){const o={v:1,t:Date.now(),S:{done:S.done,perks:S.perks,rep:S.rep,rlog:S.rlog,seen:S.seen,cool:S.cool||{},enc:S.enc||null,achievements:S.achievements||{},equippedTitle:S.equippedTitle||"",destDraws:S.destDraws||{},destHistory:S.destHistory||{},destHub:S.destHub||"all",home:validHome(S.home)?S.home:null,daily:S.daily||{},dailyIntro:S.dailyIntro||{}}};return 'WL1:'+btoa(unescape(encodeURIComponent(JSON.stringify(o))))}
-function readCode(c){try{c=String(c||'').trim();if(c.indexOf('WL1:')!==0)return null;const o=JSON.parse(decodeURIComponent(escape(atob(c.slice(4)))));if(!o||o.v!==1||!o.S||typeof o.S.done!=='object'||Array.isArray(o.S.done))return null;return o}catch(e){return null}}
+function readCode(c){try{c=String(c||'').trim();if(c.indexOf('WL1:')!==0)return null;const o=JSON.parse(decodeURIComponent(escape(atob(c.slice(4)))));if(!o||o.v!==1||!o.S||!o.S.done||typeof o.S.done!=='object'||Array.isArray(o.S.done))return null;
+ if(Object.values(o.S.done).some(r=>!r||typeof r!=='object'||Array.isArray(r)||(r.x!=null&&!Number.isFinite(r.x))||(r.t!=null&&!Number.isFinite(r.t))))return null;
+ for(const key of ['perks','rep','seen','cool','achievements','destDraws','destHistory','daily','dailyIntro']){
+  if(o.S[key]!=null&&(typeof o.S[key]!=='object'||Array.isArray(o.S[key])))return null;
+ }
+ if(o.S.rlog!=null&&(!Array.isArray(o.S.rlog)||o.S.rlog.some(l=>!l||!SK[l.sk]||!Number.isFinite(l.x)||!Number.isFinite(l.t))))return null;
+ return o}catch(e){return null}}
 const isDawn=()=>{const s=sunInfo(),n=Date.now();return n>=s.rise-18e5&&n<=s.rise+54e5};
 const isDusk=()=>{const s=sunInfo(),n=Date.now();return n>=s.set-54e5&&n<=s.set+18e5};
 const isNight=()=>{const s=sunInfo(),n=Date.now();return n<s.rise-18e5||n>s.set+18e5};
@@ -1254,7 +1287,7 @@ function tidings(){
  return r?`<div class='tid'>${r}</div>`:'';
 }
 function heralds(){
- const sn=sunInfo(),n=Date.now(),k=getSky(),W=k&&k.w,T=TIDE&&Date.now()-TIDE.t<24*36e5&&Array.isArray(TIDE.events)&&TIDE.events.some(e=>e.time>Date.now())?TIDE:null,night=n<sn.rise||n>sn.set;
+ const sn=sunInfo(),n=Date.now(),k=getSky(),W=k&&k.w,T=TIDE&&Date.now()-TIDE.t<24*36e5&&Array.isArray(TIDE.events)&&TIDE.events.some(e=>e.time>Date.now())?TIDE:null,night=n<sn.rise||n>=sn.set;
  // Show the next actual solar transition, including tomorrow's dawn after sunset.
  const nextDawn=n<sn.rise?sn.rise:sunInfo(1).rise;
  const sv=night?'Dawn at '+tm(nextDawn):'Dusk at '+tm(sn.set);
@@ -1277,13 +1310,38 @@ function rumours(){
 }
 // Photographs are stored separately from progress in IndexedDB, not localStorage.
 // One image per completed quest entry (repeatable quests have separate entries).
-let photoDraft=null,photoDraftURL=null,photoObjectURLs=[];
+let photoDraft=null,photoDraftURL=null,photoObjectURLs=[],photoDraftGeneration=0,photoDraftPending=false,photoWrites=0;
 const PHOTO_DB='wayfarer-chronicle-photos';
 function photoDB(){return new Promise((resolve,reject)=>{if(!window.indexedDB)return reject(Error('Photo storage is not supported in this browser.'));const r=indexedDB.open(PHOTO_DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('photos'))r.result.createObjectStore('photos')};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error||Error('Photo storage unavailable'))})}
 async function photoOp(mode,key,value){const db=await photoDB();return new Promise((resolve,reject)=>{let result,settled=false;const finish=(error)=>{if(settled)return;settled=true;db.close();error?reject(error):resolve(result)};try{const tx=db.transaction('photos',mode==='get'||mode==='all'?'readonly':'readwrite'),store=tx.objectStore('photos');const req=mode==='get'?store.get(key):mode==='put'?store.put(value,key):mode==='delete'?store.delete(key):mode==='clear'?store.clear():store.getAllKeys();req.onsuccess=()=>{result=req.result};tx.oncomplete=()=>finish();tx.onerror=()=>finish(tx.error||Error('Photograph storage failed'));tx.onabort=()=>finish(tx.error||Error('Photograph storage was interrupted'))}catch(err){finish(err)}})}
-function photoKey(id,t){return t?'r:'+String(t):'q:'+id}
+async function writePhotoCollection(images,replace=false){
+ const db=await photoDB();
+ return new Promise((resolve,reject)=>{
+  let tx;
+  try{
+   tx=db.transaction('photos','readwrite');
+   const store=tx.objectStore('photos');
+   tx.oncomplete=()=>{db.close();resolve()};
+   tx.onabort=()=>{db.close();reject(tx.error||Error('Photograph transaction was interrupted.'))};
+   if(replace)store.clear();
+   for(const [key,blob] of images)if(blob)store.put(blob,key);
+  }catch(e){try{tx?.abort()}catch(_){}db.close();reject(e)}
+ });
+}
+function photoKey(id,t){return t!=null?'r:'+String(t):'q:'+id}
+// Preserve historical keys. New daily and encounter records can each hold an
+// independent photo even though those activities share a quest identifier.
+function chroniclePhotoKey(e){
+ if(e.photoKey===photoKey(e.id,e.t)&&Number.isFinite(e.t))return e.photoKey;
+ return photoKey(e.id||'',e.id&&Q.find(q=>q.id===e.id&&q.rep)?e.t:null);
+}
+function nextLogTime(){
+ let t=Date.now();const used=new Set(S.rlog.map(e=>e.t));
+ while(used.has(t))t++;
+ return t;
+}
 function photoInput(key){return `<div class="photo-tools"><label class="photo-pick" for="photo-${esc(key)}">📷 ${key==='draft'?'Add quest photo':'Add / replace photo'}</label><input class="photo-input" id="photo-${esc(key)}" type="file" accept="image/*" capture="environment" data-photo-input="${esc(key)}">${key==='draft'?'<button type="button" class="lnk" data-photo-cancel="1" style="display:none" id="photo-cancel">Remove photo</button>':''}</div>`}
-function resetPhotoDraft(){photoDraft=null;if(photoDraftURL){URL.revokeObjectURL(photoDraftURL);photoDraftURL=null}}
+function resetPhotoDraft(){photoDraftGeneration++;photoDraftPending=false;photoDraft=null;if(photoDraftURL){URL.revokeObjectURL(photoDraftURL);photoDraftURL=null}}
 async function compressPhoto(file){if(!file||!file.type.startsWith('image/'))throw Error('Choose an image file.');if(file.size>25*1024*1024)throw Error('That image is too large (25 MB maximum).');const raw=URL.createObjectURL(file);try{const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(Error('Could not open this image.'));im.src=raw});const ratio=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.naturalWidth*ratio));cv.height=Math.max(1,Math.round(im.naturalHeight*ratio));cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);const blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.78));if(!blob)throw Error('Could not process this image.');return blob}finally{URL.revokeObjectURL(raw)}}
 function clearPhotoURLs(){photoObjectURLs.forEach(u=>URL.revokeObjectURL(u));photoObjectURLs=[]}
 let photoRenderVersion=0;
@@ -1292,6 +1350,7 @@ async function hydratePhotos(){
  const targets=[...document.querySelectorAll('[data-photo-display], [data-photo-thumb]')];
  const cached=new Map();
  for(const el of targets){
+  if(version!==photoRenderVersion)return;
   const thumb=el.hasAttribute('data-photo-thumb');
   const key=thumb?el.dataset.photoThumb:el.dataset.photoDisplay;
   try{
@@ -1307,14 +1366,50 @@ async function hydratePhotos(){
   }catch(e){if(!thumb&&el.isConnected)el.innerHTML='<span class="photo-note">Photos unavailable in this browser.</span>'}
  }
 }
-function showPhotoDraft(){const host=document.getElementById('photo-draft-view');if(!host)return;host.innerHTML=photoDraft?`<img class="photo-preview" src="${photoDraftURL}" alt="Photo ready to attach"><span class="photo-note">This photo will be attached when you seal the quest.</span>`:'';const cancel=document.getElementById('photo-cancel');if(cancel)cancel.style.display=photoDraft?'inline-block':'none'}
+function showPhotoDraft(){const host=document.getElementById('photo-draft-view');if(!host)return;host.innerHTML=photoDraftPending?'<span class="photo-note" role="status">Preparing photograph…</span>':photoDraft?`<img class="photo-preview" src="${photoDraftURL}" alt="Photo ready to attach"><span class="photo-note">This photo will be attached when you seal the quest.</span>`:'';const cancel=document.getElementById('photo-cancel');if(cancel)cancel.style.display=photoDraft?'inline-block':'none'}
 function downloadJSON(data,filename){const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
 async function exportAllBackup(){const keys=await photoOp('all'),photos=[];for(const key of keys){const blob=await photoOp('get',key);if(!blob)continue;const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('Could not read a photograph'));r.readAsDataURL(blob)});photos.push({key,data})}downloadJSON({format:'WL-COMPLETE-1',created:Date.now(),progress:saveCode(),photos,settings:JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(CFG).filter(([k])=>k!=='sm'))))},'wayward-complete-'+new Date().toISOString().slice(0,10)+'.json');return photos.length}
 function validPhotoEntries(entries){if(!Array.isArray(entries)||entries.length>2000)throw Error('Invalid photograph collection.');const out=[],seen=new Set();for(const entry of entries){if(!entry||typeof entry.key!=='string'||!(/^(q:[a-z0-9_-]+|r:[0-9]+)$/i.test(entry.key))||typeof entry.data!=='string'||!/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(entry.data))throw Error('Backup contains an invalid photograph.');if(entry.data.length>12*1024*1024)throw Error('A photograph exceeds the backup size limit.');if(seen.has(entry.key))throw Error('Backup contains duplicate photograph keys.');seen.add(entry.key);out.push(entry)}return out}
 async function restoreAllBackup(file){if(file.size>180*1024*1024)throw Error('Backup exceeds the 180 MB import limit.');const data=JSON.parse(await file.text());if(data.format!=='WL-COMPLETE-1')throw Error('Not a valid Wayward complete backup.');const parsed=readCode(data.progress);if(!parsed)throw Error('The progress data is invalid.');const entries=validPhotoEntries(data.photos);const images=[];for(const e of entries){const blob=await(await fetch(e.data)).blob();if(blob.type!=='image/jpeg'||blob.size>8*1024*1024)throw Error('Invalid photograph in backup.');images.push([e.key,blob])}return {parsed,images,settings:data.settings}}
-async function applyAllBackup(backup){const oldState=S,oldSettings=JSON.parse(JSON.stringify(CFG)),oldPhotos=[];const oldKeys=await photoOp('all');for(const key of oldKeys)oldPhotos.push([key,await photoOp('get',key)]);try{await photoOp('clear');for(const [key,blob] of backup.images)await photoOp('put',key,blob);const o=backup.parsed;S={done:o.S.done||{},perks:o.S.perks||{},rep:o.S.rep||{},rlog:(Array.isArray(o.S.rlog)?o.S.rlog:[]).filter(l=>l&&SK[l.sk]&&typeof l.x==='number'&&typeof l.t==='number'),seen:o.S.seen||{},cool:o.S.cool||{},enc:o.S.enc||null,achievements:o.S.achievements||{},equippedTitle:o.S.equippedTitle||'',destDraws:validDict(o.S.destDraws),destHistory:validDict(o.S.destHistory),destHub:DEST_HUBS[o.S.destHub]?o.S.destHub:'all',home:validHome(o.S.home)?o.S.home:null,daily:validDict(o.S.daily),dailyIntro:validDict(o.S.dailyIntro)};syncHome();syncAchievements(false);Q.forEach(q=>q.rep&&regen(q));save();if(backup.settings&&typeof backup.settings==='object'&&!Array.isArray(backup.settings)){for(const k of ['fx','snd','ui','hap','auto','theme','seasonal'])if(Object.prototype.hasOwnProperty.call(backup.settings,k))CFG[k]=backup.settings[k];cfgSave();applyTheme()}resetPhotoDraft();V.set=false;V.bk='';V.fullPending=null;V.tab='quests';render()}catch(err){S=oldState;save();Object.assign(CFG,oldSettings);cfgSave();try{await photoOp('clear');for(const [key,blob] of oldPhotos)if(blob)await photoOp('put',key,blob)}catch(e){throw Error('Restore failed and photograph rollback was interrupted. Your previous backup may be needed: '+err.message)}throw err}}
+function stateFromBackup(o){
+ return {done:validDict(o.S.done),perks:validDict(o.S.perks),rep:validDict(o.S.rep),
+  rlog:(Array.isArray(o.S.rlog)?o.S.rlog:[]).filter(l=>l&&SK[l.sk]&&Number.isFinite(l.x)&&Number.isFinite(l.t)),
+  seen:validDict(o.S.seen),cool:validDict(o.S.cool),enc:o.S.enc||null,achievements:validDict(o.S.achievements),
+  equippedTitle:typeof o.S.equippedTitle==='string'?o.S.equippedTitle:'',
+  destDraws:validDict(o.S.destDraws),destHistory:validDict(o.S.destHistory),
+  destHub:DEST_HUBS[o.S.destHub]?o.S.destHub:'all',home:validHome(o.S.home)?o.S.home:null,
+  daily:validDict(o.S.daily),dailyIntro:validDict(o.S.dailyIntro)};
+}
+function refreshRestoredState(){
+ syncHome();syncSeasonalQuests();Q.forEach(q=>q.rep&&regen(q));syncAchievements(false);
+}
+function restoreSettings(settings){
+ if(!settings||typeof settings!=='object'||Array.isArray(settings))return;
+ for(const k of ['fx','snd','ui','hap','auto','seasonal','music'])if(typeof settings[k]==='boolean')CFG[k]=settings[k];
+ if(['auto','dark','light'].includes(settings.theme))CFG.theme=settings.theme;
+ if(Number.isFinite(settings.musicVolume))CFG.musicVolume=Math.max(0,Math.min(100,settings.musicVolume));
+ cfgSave();applyTheme();applySeason();applyWaywardMusicVolume();updateWaywardMusic(false);
+}
+async function applyAllBackup(backup){
+ if(backupBusy||resetInProgress||sealingQuests.size||photoWrites)throw Error('Finish the current operation before restoring.');
+ backupBusy=true;
+ const oldState=S,oldSettings={...CFG},oldPhotos=[];
+ let replaced=false,stateChanged=false;
+ try{
+  for(const key of await photoOp('all')){const blob=await photoOp('get',key);if(blob)oldPhotos.push([key,blob])}
+  await writePhotoCollection(backup.images,true);replaced=true;
+  S=stateFromBackup(backup.parsed);stateChanged=true;refreshRestoredState();
+  if(!save())throw Error('Progress could not be written to browser storage.');
+  restoreSettings(backup.settings);
+  resetPhotoDraft();V.set=false;V.bk='';V.fullPending=null;V.tab='quests';V.open=false;V.sel='shore';V.journalExpanded=null;render();
+ }catch(err){
+  if(stateChanged){S=oldState;refreshRestoredState();save();Object.assign(CFG,oldSettings);restoreSettings(oldSettings)}
+  if(replaced){try{await writePhotoCollection(oldPhotos,true)}catch(e){throw Error('Restore failed and photograph rollback was interrupted. Your previous backup may be needed.')}}
+  throw err;
+ }finally{backupBusy=false}
+}
 function downloadPhotoBackup(){return photoOp('all').then(async keys=>{const photos=[];for(const key of keys){const blob=await photoOp('get',key);if(!blob)continue;const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(blob)});photos.push({key,data})}const data=JSON.stringify({format:'WL-PHOTOS-1',photos});const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='wayward-photos-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);toast('Photo backup ready',photos.length+' photographs exported. Keep this alongside your progress code.')})}
-async function restorePhotoBackup(file){if(file.size>180*1024*1024)throw Error('Photo backup exceeds the 180 MB limit.');const data=JSON.parse(await file.text());if(data.format!=='WL-PHOTOS-1')throw Error('Not a valid Wayward photo backup.');const entries=validPhotoEntries(data.photos);const images=[];for(const entry of entries){const blob=await(await fetch(entry.data)).blob();if(blob.type!=='image/jpeg'||blob.size>8*1024*1024)throw Error('Invalid photograph in backup.');images.push([entry.key,blob])}for(const [key,blob] of images)await photoOp('put',key,blob);return images.length}
+async function restorePhotoBackup(file){if(file.size>180*1024*1024)throw Error('Photo backup exceeds the 180 MB limit.');const data=JSON.parse(await file.text());if(data.format!=='WL-PHOTOS-1')throw Error('Not a valid Wayward photo backup.');const entries=validPhotoEntries(data.photos);const images=[];for(const entry of entries){const blob=await(await fetch(entry.data)).blob();if(blob.type!=='image/jpeg'||blob.size>8*1024*1024)throw Error('Invalid photograph in backup.');images.push([entry.key,blob])}await writePhotoCollection(images,false);return images.length}
 const QUEST_VARIATIONS={
  rinn:['Ask what the locals would recommend.','Notice one detail that makes this place unique.','Choose a different seat and enjoy the view.'],
  rfoot:['Look for three things you have never noticed before.','Pause to take in a view along the way.','Notice how the path has changed with the season.'],
@@ -1324,11 +1419,11 @@ const QUEST_VARIATIONS={
 };
 function optionalVariation(q){if(!q.rep)return '';const options=QUEST_VARIATIONS[q.id];if(!options?.length)return '';const n=Math.max(0,Number(S.rep[q.id])||0);return `<div class="quest-variation"><strong>✧ A fresh perspective · Optional</strong><div>${esc(options[n%options.length])}</div></div>`}
 function chronicleEntries(){return [...Q.filter(q=>S.done[q.id]).map(q=>({id:q.id,title:q.t,place:q.place,sk:q.sk,...S.done[q.id],x:S.done[q.id].x||q.xp})),...S.rlog].sort((a,b)=>b.t-a.t)}
-function featuredMemory(entries){const eligible=entries.map((e,i)=>({...e,_index:i})).filter(e=>Number.isFinite(e.t)&&Date.now()-e.t>7*864e5);if(eligible.length<2)return '';const week=Math.floor((Date.now()-Date.UTC(2024,0,1))/(7*864e5));const e=eligible[((week%eligible.length)+eligible.length)%eligible.length];const key=photoKey(e.id||'',e.id&&Q.find(q=>q.id===e.id&&q.rep)?e.t:null);return `<div class="memory-feature"><h3>✧ From Your Travels</h3><button data-memory-open="${e._index}" aria-label="Open past adventure: ${esc(e.title)}"><span class="journal-thumb" data-photo-thumb="${esc(key)}" aria-hidden="true"></span><span class="memory-info"><strong>${esc(e.title)}</strong><small>${esc(e.d||new Date(e.t).toLocaleDateString('en-GB'))} · Revisit this memory</small></span></button></div>`}
+function featuredMemory(entries){const eligible=entries.map((e,i)=>({...e,_index:i})).filter(e=>Number.isFinite(e.t)&&Date.now()-e.t>7*864e5);if(eligible.length<2)return '';const week=Math.floor((Date.now()-Date.UTC(2024,0,1))/(7*864e5));const e=eligible[((week%eligible.length)+eligible.length)%eligible.length];const key=chroniclePhotoKey(e);return `<div class="memory-feature"><h3>✧ From Your Travels</h3><button data-memory-open="${e._index}" aria-label="Open past adventure: ${esc(e.title)}"><span class="journal-thumb" data-photo-thumb="${esc(key)}" aria-hidden="true"></span><span class="memory-info"><strong>${esc(e.title)}</strong><small>${esc(e.d||new Date(e.t).toLocaleDateString('en-GB'))} · Revisit this memory</small></span></button></div>`}
 function showQuestCelebration({q,xp,skillUp,levelUp,unlocks}){const old=document.querySelector('.quest-celebration');if(old)old.remove();const layer=document.createElement('div');layer.className='quest-celebration';layer.setAttribute('role','presentation');const details=[levelUp?'✦ Adventure level '+levelUp+' reached':'',skillUp?'✦ '+esc(SK[q.sk].n)+' advanced to level '+skillUp:'',...unlocks.map(a=>'✦ '+esc(a.n)+(a.title?' · Title: '+esc(a.title):''))].filter(Boolean);layer.innerHTML=`<div class="quest-celebration-panel" role="dialog" aria-modal="true" aria-labelledby="quest-celebration-title"><div class="quest-celebration-seal" aria-hidden="true">✧</div><p class="tip">The Chronicle records your deed</p><h2 id="quest-celebration-title">Quest Fulfilled</h2><strong>${esc(q.t)}</strong><div class="celebration-xp">+${xp} ${esc(SK[q.sk].n)} XP</div>${details.length?`<div class="celebration-unlocks">${details.join('<br>')}</div>`:''}<button class="go" data-celebration-close="1">Continue your journey</button></div>`;document.body.appendChild(layer);layer.querySelector('button')?.focus();}
 function journal2(){
  const it=chronicleEntries();
- const rows=it.length?it.map((e,i)=>{const key=photoKey(e.id||"",e.id&&Q.find(q=>q.id===e.id&&q.rep)?e.t:null);return `<details class="journal-entry" ${V.journalExpanded===String(e.t)+'-'+i?'open':''}><summary><div class="journal-head"><span class="journal-thumb" data-photo-thumb="${esc(key)}" aria-hidden="true"></span><h3>${esc(e.title)}</h3><span class="journal-date">${esc(e.d||new Date(e.t).toLocaleDateString('en-GB'))}</span></div><div class="meta"><span>${SK[e.sk]?.n||'Adventure'}</span><span>${esc(e.place||'')}</span><span>${e.x} XP</span></div></summary><div class="journal-body"><div class="meta"><span>${gpsChronicleBadge(e)}</span></div>${e.n?`<p>“${esc(e.n)}”</p>`:''}<div data-photo-display="${esc(key)}"></div>${photoInput(key)}</div></details>`}).join(''):`<div class="empty">Your chronicle is empty. Seal a quest to write its first entry.</div>`;
+ const rows=it.length?it.map((e,i)=>{const key=chroniclePhotoKey(e);return `<details class="journal-entry" ${V.journalExpanded===String(e.t)+'-'+i?'open':''}><summary><div class="journal-head"><span class="journal-thumb" data-photo-thumb="${esc(key)}" aria-hidden="true"></span><h3>${esc(e.title)}</h3><span class="journal-date">${esc(e.d||new Date(e.t).toLocaleDateString('en-GB'))}</span></div><div class="meta"><span>${SK[e.sk]?.n||'Adventure'}</span><span>${esc(e.place||'')}</span><span>${e.x} XP</span></div></summary><div class="journal-body"><div class="meta"><span>${gpsChronicleBadge(e)}</span></div>${e.n?`<p>“${esc(e.n)}”</p>`:''}<div data-photo-display="${esc(key)}"></div>${photoInput(key)}</div></details>`}).join(''):`<div class="empty">Your chronicle is empty. Seal a quest to write its first entry.</div>`;
  const rs=it.length?(V.reset?`<p>Erase every completed quest? <button class="go" data-reset="yes">Erase chronicle</button> <button data-reset="no">Keep it</button></p>`:`<p><button data-reset="ask" class="tip">Erase chronicle</button></p>`):'';
  return `<div style="max-width:700px;margin:0 auto"><h2 class="ci">Your Chronicle</h2><p class="tip">${it.length} recorded adventures · Tap an entry to unfold its memories and photographs.</p>${featuredMemory(it)}${rows}${rs}</div>`;
 }
@@ -1397,8 +1492,7 @@ const reach=()=>10+PERKS.filter(p=>has(p.id)).reduce((a,p)=>a+(p.r||0),0);
 const inRange=q=>q.b==null&&!q.ll||q.mi<=reach();
 const pts=sk=>lvl(xpOf(sk))-1-PERKS.filter(p=>p.sk===sk&&has(p.id)).length;
 const canBuy=p=>!has(p.id)&&pts(p.sk)>0&&lvl(xpOf(p.sk))>=p.tier+1&&(p.req||[]).every(has);
-const day=Math.floor(Date.now()/864e5);
-function bounties(){const o=Q.filter(q=>!S.done[q.id]&&inRange(q)&&vis(q));if(!o.length)return[];const out=[];for(let i=0;i<(has("c3")?2:1);i++){const q=o[(day*7+i*3)%o.length];if(!out.includes(q))out.push(q)}return out}
+function bounties(){const now=new Date(),day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/864e5);const o=Q.filter(q=>!S.done[q.id]&&inRange(q)&&vis(q));if(!o.length)return[];const out=[];for(let i=0;i<(has("c3")?2:1);i++){const q=o[(day*7+i*3)%o.length];if(!out.includes(q))out.push(q)}return out}
 const isB=q=>bounties().includes(q);
 function reward(q,fr){const a=1+PERKS.filter(p=>p.sk===q.sk&&has(p.id)).reduce((s,p)=>s+(p.xp||0)+(p.outdoor&&q.ll?p.outdoor:0)+(p.mapped&&q.ll?p.mapped:0)+(p.home&&!q.ll?p.home:0)+(p.repeat&&q.rep?p.repeat:0),0)+(has("c2")?.1:0)+(fr&&has("f2")?.25:0);return Math.round(q.xp*a*(isB(q)?2:1)*(q.ev?1.5:1))}
 const nd=f=>Q.filter(q=>S.done[q.id]&&f(q)).length;
@@ -1660,8 +1754,8 @@ function closeDailyIntro(){document.getElementById('daily-intro-layer')?.remove(
 function completeDailyRitual(id){
  const ritual=DAILY_RITUALS[id],today=dailyKey();
  if(!ritual||S.daily[id]===today)return;
- const rec={id:'daily-'+id,title:ritual.name,sk:ritual.sk,place:'Daily moment',d:dstr(),t:Date.now(),x:2,gps:'not-required'};
- const used=new Set(S.rlog.map(e=>e.t));while(used.has(rec.t))rec.t++;
+ const t=nextLogTime();
+ const rec={id:'daily-'+id,title:ritual.name,sk:ritual.sk,place:'Daily moment',d:dstr(),t,x:2,gps:'not-required',photoKey:photoKey('',t)};
  S.rlog.push(rec);S.daily[id]=today;save();syncAchievements(false);
  sfx('tick');hap(20);toast(ritual.name+' complete','+2 XP · Available again tomorrow');render();
 }
@@ -1713,10 +1807,11 @@ function skills(){
     return `<div class="sk"><div class="row"><h3>${SK[k].n}</h3><span>${rank(l)}, level ${l}</span></div><p>${SK[k].d}</p><div class="bar"><i style="width:${pct}%"></i></div><p>${x} experience, ${100-pct} to the next level</p></div>`;
   }).join("")+`</div>`;
 }
-document.addEventListener('toggle',e=>{if(e.target.matches?.('.journal-entry')){const entries=[...document.querySelectorAll('.journal-entry')];const i=entries.indexOf(e.target);const row=e.target.querySelector('summary');if(i>=0){const all=[...Q.filter(q=>S.done[q.id]).map(q=>({...S.done[q.id]})),...S.rlog].sort((a,b)=>b.t-a.t);if(e.target.open&&all[i])V.journalExpanded=String(all[i].t)+'-'+i;else if(!e.target.open)V.journalExpanded=null;}}},true);
+document.addEventListener('toggle',e=>{if(e.target.matches?.('.journal-entry')){const entries=[...document.querySelectorAll('.journal-entry')];const i=entries.indexOf(e.target);const row=e.target.querySelector('summary');if(i>=0){const all=chronicleEntries();if(e.target.open&&all[i])V.journalExpanded=String(all[i].t)+'-'+i;else if(!e.target.open)V.journalExpanded=null;}}},true);
 function render(){
   cancelMainTabSwipe();
   if(V.tab==='rumours')V.tab='quests';
+  syncSeasonalQuests();
   document.documentElement.classList.toggle('wayward-quest-list',V.tab==='quests'&&!V.open&&!V.set);
   const app=document.getElementById("app");
   const existingScroller=V.tab==='map'?app.querySelector('.mapw'):null;
@@ -1773,6 +1868,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-welcome-start]'
 document.addEventListener('submit',async e=>{
  if(e.target.id!=='welcome-home-form'&&e.target.id!=='settings-home-form')return;
  e.preventDefault();
+ if(sealingQuests.size||resetInProgress||backupBusy)return;
  const welcome=e.target.id==='welcome-home-form';
  const input=e.target.querySelector('input');
  const status=e.target.querySelector('[role=status]');
@@ -1784,16 +1880,16 @@ document.addEventListener('submit',async e=>{
  buttons.forEach(b=>b.disabled=true);
  status.textContent='Checking postcode…';
  try{
-  const h=await setHomePostcode(input.value);
+  const h=await setHomePostcode(input.value,e.target);
   if(welcome){if(h.retired)alert('This postcode was retired. Wayward will use its historical location for Home.');dismissWelcome();}
   else {V.settingsGroup='home';toast('Home updated',h.postcode+(h.retired?' is a retired postcode; its historical location is now your starting point.':' is now your starting point.'))}
   render();
   if(V.tab==='map')centerMapOnHome();
  }catch(err){status.textContent=err.message;buttons.forEach(b=>b.disabled=false)}
 });
-let resetInProgress=false;
+let resetInProgress=false,backupBusy=false;
 async function eraseLedgerData(){
- if(resetInProgress)return false;
+ if(resetInProgress||backupBusy||sealingQuests.size||photoWrites){toast('Please wait','Finish the current quest or photograph first.');return false}
  resetInProgress=true;
  try{
   // Play the original ledger-cracking effect before clearing data.
@@ -1806,7 +1902,7 @@ async function eraseLedgerData(){
   S={done:{},perks:{},rep:{},rlog:[],seen:{},achievements:{},equippedTitle:"",destDraws:{},destHistory:{},destHub:"all",home:null,daily:{},dailyIntro:{}};syncHome();
   Q.forEach(q=>q.rep&&regen(q));
   const saved=save();
-  V.wipe=false;V.reset=false;V.set=false;V.tab='quests';V.dn=false;V.fpick=null;V.fmsg='';
+  V.wipe=false;V.reset=false;V.set=false;V.tab='quests';V.open=false;V.sel='shore';V.f='all';V.qSearch='';V.qStatus='all';V.qDifficulty='all';V.qLocation='all';V.qSort='default';V.journalExpanded=null;V.dn=false;V.fpick=null;V.fmsg='';
   render();
   if(!saved){toast('Reset partially completed','Photographs were deleted, but progress could not be saved. Check browser storage before continuing.');return false}
   toast('Your journey begins anew','Progress and stored photographs have been erased.');
@@ -1821,15 +1917,19 @@ async function eraseLedgerData(){
 document.addEventListener("click",async e=>{
   const g=s=>e.target.closest(s);
   let el;
+  if(resetInProgress||backupBusy||sealingQuests.size){
+   if(g('button,a,summary,label')){e.preventDefault();if(!resetInProgress&&!backupBusy)toast('Quest is being sealed','Please wait for verification to finish.')}
+   return;
+  }
   if(CFG.ui&&e.target.closest&&e.target.closest('button'))sfx('tick');
   const sg=e.target.closest?.('.settings-group');if(sg){const groups=[...document.querySelectorAll('.settings-group')];const idx=groups.indexOf(sg);V.settingsGroup=['appearance','home','skies','records','developer','danger'][idx]||V.settingsGroup;}
 
   if(el=g('[data-celebration-close]')){document.querySelector('.quest-celebration')?.remove();return}
   if(el=g('[data-memory-open]')){const i=Number(el.dataset.memoryOpen),entries=document.querySelectorAll('.journal-entry'),target=entries[i];if(target){target.open=true;target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});target.querySelector('summary')?.focus()}return}
   if(el=g('[data-photo-view]')){openChronicleGallery(el);return}
-  if(el=g('[data-photo-delete]')){if(!confirm('Remove this photograph from the Chronicle?'))return;try{await photoOp('delete',el.dataset.photoDelete);toast('Photograph removed','The quest record remains unchanged.');render()}catch(err){toast('Could not remove photo',err.message)}return}
+  if(el=g('[data-photo-delete]')){if(!confirm('Remove this photograph from the Chronicle?'))return;photoWrites++;try{await photoOp('delete',el.dataset.photoDelete);toast('Photograph removed','The quest record remains unchanged.');render()}catch(err){toast('Could not remove photo',err.message)}finally{photoWrites--}return}
   if(el=g('[data-photo-cancel]')){resetPhotoDraft();showPhotoDraft();return}
-  if(el=g('[data-full-export]')){el.disabled=true;try{const count=await exportAllBackup();toast('Complete backup downloaded','Progress and '+count+' photographs included.')}catch(err){toast('Backup failed',err.message)}finally{el.disabled=false}return}
+  if(el=g('[data-full-export]')){if(photoWrites){toast('Please wait','Finish the current photograph operation first.');return}backupBusy=true;el.disabled=true;try{const count=await exportAllBackup();toast('Complete backup downloaded','Progress and '+count+' photographs included.')}catch(err){toast('Backup failed',err.message)}finally{backupBusy=false;el.disabled=false}return}
   if(el=g('[data-full-import]')){document.getElementById('full-backup-input')?.click();return}
   if(el=g('[data-dest-reroll]')){if(sealingQuests.size)return;const type=el.dataset.destReroll;if(DEST_TYPES[type]){drawDestination(type,true);const q=Q.find(x=>x.destType===type);if(q)regen(q);save();render()}return}
   if(el=g('[data-daily-close]')){closeDailyIntro();return}
@@ -1859,8 +1959,14 @@ document.addEventListener("click",async e=>{
   if(el=g('[data-wipe]')){const v=el.dataset.wipe;if(v==='ask')V.wipe=true;if(v==='no')V.wipe=false;if(v==='yes'){await eraseLedgerData();return}return render()}
   if(el=g('[data-bk]')){const v=el.dataset.bk;
    if(v==='copy'){const c=saveCode();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(c).then(()=>toast('Copied','Your save code is on the clipboard.'),()=>toast('Copy blocked','Select the code and copy it by hand.'));else toast('Copy blocked','Select the code and copy it by hand.');return}
-   if(v==='check'){const ta=document.getElementById('rcode'),o=readCode(ta&&ta.value);if(o){V.rpend=o;const n=Object.keys(o.S.done||{}).length+(Array.isArray(o.S.rlog)?o.S.rlog.length:0);V.rsum='Found a save from '+new Date(o.t).toLocaleDateString('en-GB')+' with '+n+' deeds recorded. Restoring will replace your current progress.';V.bkmsg=''}else V.bkmsg='That code could not be read. Check that you pasted all of it.';return render()}
-   if(v==='apply'){resetPhotoDraft();const o=V.rpend;S={done:o.S.done||{},perks:o.S.perks||{},rep:o.S.rep||{},rlog:(Array.isArray(o.S.rlog)?o.S.rlog:[]).filter(l=>l&&SK[l.sk]&&typeof l.x==='number'&&typeof l.t==='number'),seen:o.S.seen||{},cool:o.S.cool||{},enc:o.S.enc||null,achievements:o.S.achievements||{},equippedTitle:o.S.equippedTitle||"",destDraws:validDict(o.S.destDraws),destHistory:validDict(o.S.destHistory),destHub:DEST_HUBS[o.S.destHub]?o.S.destHub:"all",home:validHome(o.S.home)?o.S.home:null,daily:validDict(o.S.daily),dailyIntro:validDict(o.S.dailyIntro)};syncHome();syncAchievements(false);Q.forEach(q=>q.rep&&regen(q));save();V.rpend=null;V.bk='';V.set=false;toast('Save restored','Your Wayward journey has been restored.');return render()}
+   if(v==='check'){const ta=document.getElementById('rcode'),o=readCode(ta&&ta.value);if(o){V.rpend=o;const n=Object.keys(o.S.done||{}).length+(Array.isArray(o.S.rlog)?o.S.rlog.length:0);V.rsum='Found a save from '+new Date(o.t).toLocaleDateString('en-GB')+' with '+n+' deeds recorded. Restoring will replace your current progress.';V.bkmsg=''}else {V.rpend=null;V.rsum='';V.bkmsg='That code could not be read. Check that you pasted all of it.'}return render()}
+   if(v==='apply'){
+    if(photoWrites||!V.rpend){toast('Please wait','Finish the current operation first.');return}
+    const old=S;S=stateFromBackup(V.rpend);refreshRestoredState();
+    if(!save()){S=old;refreshRestoredState();toast('Restore failed','Progress could not be saved. Your previous progress was kept.');return}
+    resetPhotoDraft();V.rpend=null;V.bk='';V.set=false;V.open=false;V.sel='shore';V.journalExpanded=null;
+    toast('Save restored','Your Wayward journey has been restored.');return render()
+   }
    V.bk=v;V.rpend=null;V.bkmsg='';return render()}
   if(el=g('[data-fate]')){V.fo=!V.fo;return render()}
   if(el=g('[data-ft]')){V.ft=el.dataset.ft;return render()}
@@ -1871,7 +1977,7 @@ document.addEventListener("click",async e=>{
   if(el=g("[data-skyt]")){V.skyo=!V.skyo;return render()}
   if(el=g("[data-sky]"))return readSkies();
   if(el=g("[data-close]")){questSwipeClosing=false;V.open=false;return render()}
-  if(el=g("[data-enc]")){if(S.enc&&el.dataset.enc==="1"){const e=ENC[S.enc.i],b=lvl(xpOf(e.sk)),L0=CL();S.rlog.push({id:"enc",title:"Encounter: "+tc(e.t.split(":")[0]),sk:e.sk,place:S.enc.at,d:dstr(),n:"",t:Date.now(),x:e.x});S.enc=null;syncAchievements(true);save();toast("Encounter resolved",`+${e.x} ${SK[e.sk].n}${lvl(xpOf(e.sk))>b?". A skill point awaits.":""}`);if(CL()>L0){sfx('level');hap([40,60,40,60,140]);lvlBurst(CL())}else{sfx('perk');hap(30)}}else{S.enc=null;save()}return render()}
+  if(el=g("[data-enc]")){if(S.enc&&el.dataset.enc==="1"){const e=ENC[S.enc.i],b=lvl(xpOf(e.sk)),L0=CL();const t=nextLogTime();S.rlog.push({id:"enc",title:"Encounter: "+tc(e.t.split(":")[0]),sk:e.sk,place:S.enc.at,d:dstr(),n:"",t,x:e.x,photoKey:photoKey("",t)});S.enc=null;syncAchievements(true);save();toast("Encounter resolved",`+${e.x} ${SK[e.sk].n}${lvl(xpOf(e.sk))>b?". A skill point awaits.":""}`);if(CL()>L0){sfx('level');hap([40,60,40,60,140]);lvlBurst(CL())}else{sfx('perk');hap(30)}}else{S.enc=null;save()}return render()}
   if(el=g("[data-m]")){
     e.preventDefault();
     const mapScroller=document.querySelector('#app .mapw');
@@ -1898,19 +2004,33 @@ document.addEventListener("click",async e=>{
   if(el=g("[data-tab]")){selectMainTab(el.dataset.tab);return}
   if(el=g("[data-f]")){V.f=el.dataset.f;return render()}
   if(el=g("[data-done]")){
-    const q=Q.find(x=>x.id===el.dataset.done);if(!q||S.done[q.id]||sealingQuests.has(q.id)||!inRange(q)||!vis(q))return;
+    const q=Q.find(x=>x.id===el.dataset.done);if(!q||S.done[q.id]||sealingQuests.has(q.id)||!inRange(q))return;
+    if(!vis(q)){toast('Adventure no longer available','Its time or weather conditions have changed.');return}
+    if(photoDraftPending){toast('Photograph is preparing','Please wait a moment before sealing the quest.');return}
     if(q.id==='rwater'&&!photoDraft){toast('Photograph needed','Add a photograph of the water before sealing this quest.');return}
-    sealingQuests.add(q.id);const seal=el;seal.disabled=true;const status=document.getElementById('gps-result');if(status){status.hidden=false;status.textContent='Checking your location…';}
-    let proof;try{proof=await verifyQuestGPS(q)}catch(err){if(status)status.textContent=err.message;toast('Location not verified',err.message);seal.disabled=false;sealingQuests.delete(q.id);return}
-    const completedQuest={...q};
-    const alreadyEarned=new Set(ACHIEVEMENTS.filter(achEarned).map(a=>a.id));
-    const n=document.getElementById("note")?.value.trim()||'';
+    const completedQuest={...q},draft=photoDraft;
+    const n=document.getElementById("note")?.value?.trim()||'';
     const fc=document.getElementById("fr"),xg=reward(q,fc&&fc.checked),before=lvl(xpOf(q.sk)),L0=CL();
-    const rec={d:new Date().toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}),n,t:Date.now(),x:xg,gps:proof.status};
-    if(q.rep){const used=new Set(S.rlog.map(e=>e.t));while(used.has(rec.t))rec.t++}
-    if(Number.isFinite(proof.distance))rec.gpsDistance=proof.distance;if(q.rep)S.rlog.push({...rec,id:q.id,title:q.t,sk:q.sk,place:q.place,...(q.destType?{destinationId:S.destDraws[q.destType],destinationAddress:destinationQuest(q)?.address||""}:{})});else S.done[q.id]=rec;
-    if(photoDraft){try{await photoOp('put',photoKey(q.id,q.rep?rec.t:null),photoDraft);resetPhotoDraft()}catch(err){toast('Photo not saved',err.message+' — the quest will still be completed.')}}
-    save();
+    const alreadyEarned=new Set(ACHIEVEMENTS.filter(a=>achEarned(a)).map(a=>a.id));
+    const destination=q.destType?{destinationId:S.destDraws[q.destType],destinationAddress:destinationQuest(q)?.address||""}:{};
+    sealingQuests.add(q.id);const seal=el;seal.disabled=true;
+    const status=document.getElementById('gps-result');
+    if(status){status.hidden=false;status.textContent='Checking your location…';}
+    const fail=(title,message)=>{if(status){status.hidden=false;status.textContent=message}toast(title,message);seal.disabled=false;sealingQuests.delete(q.id)};
+    let proof;try{proof=await verifyQuestGPS(q)}catch(err){fail('Location not verified',err.message);return}
+    const rec={d:dstr(),n,t:q.rep?nextLogTime():Date.now(),x:xg,gps:proof.status};
+    if(Number.isFinite(proof.distance))rec.gpsDistance=proof.distance;
+    if(draft){
+     try{await photoOp('put',photoKey(q.id,q.rep?rec.t:null),draft)}
+     catch(err){fail('Photo not saved','The quest has not been completed. Try again or free some storage.');return}
+    }
+    if(q.rep)S.rlog.push({...rec,id:q.id,title:completedQuest.t,sk:q.sk,place:completedQuest.place,...destination});else S.done[q.id]=rec;
+    if(!save()){
+     if(q.rep)S.rlog.pop();else delete S.done[q.id];
+     if(draft)try{await photoOp('delete',photoKey(q.id,q.rep?rec.t:null))}catch(e){}
+     fail('Progress not saved','The quest has not been completed. Check browser storage and try again.');return;
+    }
+    if(draft)resetPhotoDraft();
     const after=lvl(xpOf(q.sk));
     extra(q);
     if(CL()>L0){sfx('level');hap([40,60,40,60,140]);lvlBurst(CL())}else{sfx('done');hap([25,40,60])}if(q.rep){S.rep[q.id]=(S.rep[q.id]||0)+1;(S.cool=S.cool||{})[q.id]=Date.now();if(q.destType)delete S.destDraws[q.destType];regen(q);save()}
@@ -1930,20 +2050,46 @@ document.addEventListener("click",async e=>{
   }
 });
 document.addEventListener('input',e=>{if(e.target.id==='quest-search'){V.qSearch=e.target.value;const pos=e.target.selectionStart;render();const el=document.getElementById('quest-search');if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(err){}}}});
-document.addEventListener('change',async e=>{const el=e.target;if(el.id==='destination-hub'){if(sealingQuests.size)return;if(DEST_HUBS[el.value]){S.destHub=el.value;for(const type of Object.keys(DEST_TYPES)){delete S.destDraws[type];const q=Q.find(x=>x.destType===type);if(q)regen(q)}save();render()}return}if(el.matches('[data-qfilter]')){V[el.dataset.qfilter]=el.value;render();return}if(el.id==='full-backup-input'){const file=el.files?.[0];if(!file)return;el.value='';try{const backup=await restoreAllBackup(file);const count=Object.keys(backup.parsed.S.done||{}).length+(backup.parsed.S.rlog||[]).length;if(!confirm('Restore '+count+' recorded deeds and '+backup.images.length+' photographs? This replaces all current progress and Chronicle photos. Export your current backup first.'))return;await applyAllBackup(backup);toast('Complete backup restored','Your progress and photographs have been restored.')}catch(err){toast('Restore failed',err.message)}return} if(el.matches('[data-photo-input]')){if(sealingQuests.size){toast('Quest is being sealed','Please wait for location verification to finish.');el.value='';return}const file=el.files&&el.files[0];if(!file)return;const key=el.dataset.photoInput;try{const blob=await compressPhoto(file);if(key==='draft'){resetPhotoDraft();photoDraft=blob;photoDraftURL=URL.createObjectURL(blob);showPhotoDraft()}else{await photoOp('put',key,blob);toast('Memory saved','Photograph attached to the Chronicle.');render()}}catch(err){toast('Photo could not be saved',err.message)}el.value='';return}if(el.id==='photo-backup-input'){const file=el.files&&el.files[0];if(!file)return;try{const count=await restorePhotoBackup(file);toast('Photographs restored',count+' memories imported.');render()}catch(err){toast('Photo restore failed',err.message)}el.value=''}});
+document.addEventListener('change',async e=>{const el=e.target;if(resetInProgress||backupBusy||sealingQuests.size){if(el.type==='file')el.value='';return}if(el.id==='destination-hub'){if(sealingQuests.size)return;if(DEST_HUBS[el.value]){S.destHub=el.value;for(const type of Object.keys(DEST_TYPES)){delete S.destDraws[type];const q=Q.find(x=>x.destType===type);if(q)regen(q)}save();render()}return}if(el.matches('[data-qfilter]')){V[el.dataset.qfilter]=el.value;render();return}if(el.id==='full-backup-input'){const file=el.files?.[0];if(!file)return;el.value='';try{const backup=await restoreAllBackup(file);const count=Object.keys(backup.parsed.S.done||{}).length+(backup.parsed.S.rlog||[]).length;if(!confirm('Restore '+count+' recorded deeds and '+backup.images.length+' photographs? This replaces all current progress and Chronicle photos. Export your current backup first.'))return;await applyAllBackup(backup);toast('Complete backup restored','Your progress and photographs have been restored.')}catch(err){toast('Restore failed',err.message)}return} if(el.matches('[data-photo-input]')){
+ const file=el.files?.[0],key=el.dataset.photoInput;el.value='';
+ if(!file)return;
+ if(sealingQuests.size||resetInProgress||backupBusy){toast('Please wait','Another operation is still running.');return}
+ const selection=V.sel,token=key==='draft'?++photoDraftGeneration:null;
+ if(key==='draft'){photoDraftPending=true;showPhotoDraft()}
+ photoWrites++;
+ try{
+  const blob=await compressPhoto(file);
+  if(key==='draft'){
+   if(token!==photoDraftGeneration||V.sel!==selection)return;
+   resetPhotoDraft();photoDraft=blob;photoDraftURL=URL.createObjectURL(blob);showPhotoDraft();
+  }else{
+   await photoOp('put',key,blob);toast('Memory saved','Photograph attached to the Chronicle.');render()
+  }
+ }catch(err){if(key!=='draft'||token===photoDraftGeneration)toast('Photo could not be saved',err.message)}
+ finally{
+  photoWrites--;
+  if(key==='draft'&&token===photoDraftGeneration){photoDraftPending=false;showPhotoDraft()}
+ }
+ return
+}if(el.id==='photo-backup-input'){const file=el.files&&el.files[0];if(!file)return;if(photoWrites||backupBusy){toast('Please wait','Finish the current photograph operation first.');el.value='';return}
+ backupBusy=true;try{const count=await restorePhotoBackup(file);toast('Photographs restored',count+' memories imported.');render()}catch(err){toast('Photo restore failed',err.message)}finally{backupBusy=false}el.value=''}});
 
 // Chronicle photo gallery: navigate saved photographs with a finger-following slide.
 // Only stored photos are included; object URLs are released when the gallery closes.
-let gallery=null;
+let gallery=null,galleryOpening=false;
 async function openChronicleGallery(clicked){
- if(gallery)return;
+ if(gallery||galleryOpening||resetInProgress||backupBusy)return;
+ galleryOpening=true;
+ try{
  const key=clicked.closest('[data-photo-display]')?.dataset.photoDisplay;
  const entries=chronicleEntries();
- const order=[...new Set(entries.map(e=>photoKey(e.id||'',e.id&&Q.find(q=>q.id===e.id&&q.rep)?e.t:null)))];
+ const order=[...new Set(entries.map(e=>chroniclePhotoKey(e)))];
  const available=new Set(await photoOp('all'));
+ if(resetInProgress||backupBusy||!clicked.isConnected)return;
  const keys=order.filter(k=>available.has(k));
  if(!keys.length)return;
- const index=Math.max(0,keys.indexOf(key));
+ const index=keys.indexOf(key);
+ if(index<0)return;
  const layer=document.createElement('div');
  layer.className='photo-lightbox gallery-lightbox';
  layer.setAttribute('role','dialog');layer.setAttribute('aria-modal','true');
@@ -1954,13 +2100,17 @@ async function openChronicleGallery(clicked){
  const preload=async i=>{
   if(i<0||i>=keys.length||gallery?.layer!==layer)return null;
   if(gallery.urls.has(i))return gallery.urls.get(i);
-  const blob=await photoOp('get',keys[i]);
+  let blob;try{blob=await photoOp('get',keys[i])}catch(e){return null}
   if(!blob||gallery?.layer!==layer)return null;
+  if(gallery.urls.has(i))return gallery.urls.get(i);
   const url=URL.createObjectURL(blob);gallery.urls.set(i,url);return url;
  };
  gallery.preload=preload;
  const img=layer.querySelector('.gallery-frame img');
- img.src=await preload(index)||clicked.src;
+ const first=await preload(index);
+ if(gallery?.layer!==layer)return;
+ if(!first){closeChronicleGallery();throw Error('The photograph is unavailable.')}
+ img.src=first;
  layer.querySelector('.gallery-count').textContent=`${index+1} / ${keys.length}`;
  layer.querySelector('[data-gallery-prev]').disabled=index===0;
  layer.querySelector('[data-gallery-next]').disabled=index===keys.length-1;
@@ -1998,6 +2148,8 @@ async function openChronicleGallery(clicked){
   const g=gallery;if(!g)return;g.touch=null;
   const track=g.layer.querySelector('.gallery-track');track.style.transition='transform 180ms ease-out';track.style.transform='translate3d(0,0,0)';
  },{passive:true});
+ }catch(err){if(gallery)closeChronicleGallery();toast('Photo unavailable','The photograph could not be opened. Please try again.')}
+ finally{galleryOpening=false}
 }
 function closeChronicleGallery(){
  if(!gallery)return;
@@ -2015,7 +2167,7 @@ async function slideChronicleGallery(direction){
  g.busy=true;
  const url=await g.preload(next);
  if(gallery!==g){return}
- if(!url){g.busy=false;return}
+ if(!url){g.busy=false;track.style.transition='transform 180ms ease-out';track.style.transform='translate3d(0,0,0)';return}
  const frames=[...track.querySelectorAll('.gallery-frame')];
  const current=frames[0],incoming=frames[1];
  incoming.querySelector('img').src=url;
@@ -2048,7 +2200,7 @@ let pullRefresh=null,pullBusy=false,pullClickGuard=0;
 const PULL_TOP=2,PULL_TRIGGER=72;
 const pullScrollY=()=>window.scrollY ?? document.scrollingElement?.scrollTop ?? 0;
 function canPullRefresh(){
- return V.tab==='quests'&&!V.open&&!V.set&&!welcomeShown&&!gallery&&
+ return V.tab==='quests'&&!V.open&&!V.set&&!welcomeShown&&!gallery&&!resetInProgress&&!backupBusy&&
   !sealingQuests.size&&!document.querySelector('#daily-intro-layer,.quest-celebration,.photo-lightbox');
 }
 function pullIndicator(){
@@ -2176,7 +2328,7 @@ function resetQuestSwipe(start){
 }
 document.addEventListener('touchstart',e=>{
  questSwipe=null;
- if(questSwipeClosing||V.tab!=='quests'||!V.open||e.touches.length!==1||V.set)return;
+ if(questSwipeClosing||V.tab!=='quests'||!V.open||e.touches.length!==1||V.set||sealingQuests.size||resetInProgress||backupBusy)return;
  const panel=e.target.closest('.dw.open');
  if(!panel||!window.matchMedia('(max-width:760px)').matches)return;
  if(e.target.closest('input,textarea,select,button,a,[contenteditable],.photo-lightbox'))return;
@@ -2220,7 +2372,7 @@ const mainTabScrollY=()=>window.scrollY ?? document.scrollingElement?.scrollTop 
 function canSwipeMainTabs(){
  return window.matchMedia('(max-width:760px)').matches&&
   MAIN_TABS.some(([id])=>id===V.tab)&&!(V.tab==='quests'&&V.open)&&
-  !V.set&&!welcomeShown&&!gallery&&!questSwipeClosing&&!resetInProgress&&
+  !V.set&&!welcomeShown&&!gallery&&!galleryOpening&&!questSwipeClosing&&!resetInProgress&&!backupBusy&&
   !sealingQuests.size&&!document.querySelector('#daily-intro-layer,.quest-celebration,.photo-lightbox,.welcome-layer')&&
   (window.visualViewport?.scale??1)<1.05;
 }
@@ -2350,19 +2502,33 @@ document.addEventListener('click',e=>{
 },true);
 
 document.addEventListener('click',e=>{if(e.target.classList?.contains('quest-celebration'))e.target.remove()});
-// Keep moment-sensitive availability current while avoiding disruption to typing or quest completion.
-setInterval(()=>{if(V.tab==='quests'&&!V.open&&!document.activeElement?.matches('input,textarea,select')&&!sealingQuests.size)render()},60000);
-// Refresh the compact sun/weather header once per minute without redrawing the
-// quest list or scrollable map. Sunrise and sunset switch automatically.
-setInterval(()=>{
- if(document.hidden)return;
+// Background status refreshes must never replace a form under the user's
+// finger, lose an unfinished quest note or interrupt a swipe animation.
+function liveViewBlocked(){
+ return document.hidden||V.set||welcomeShown||gallery||galleryOpening||resetInProgress||backupBusy||
+  questSwipe||questSwipeClosing||mainTabGesture||mainTabAnimation||pullRefresh||
+  sealingQuests.size||photoWrites||photoDraft||document.getElementById('note')?.value?.trim()||document.querySelector('#daily-intro-layer,.quest-celebration,.photo-lightbox')||
+  document.activeElement?.matches('input,textarea,select,[contenteditable]');
+}
+function refreshWeatherHeader(){
+ if(liveViewBlocked())return;
  const existing=document.querySelector('#app .hd');
  if(!existing)return;
- const wrap=document.createElement('div');
- wrap.innerHTML=heralds();
- const fresh=wrap.firstElementChild;
- if(fresh)existing.replaceWith(fresh);
-},60000);
+ const wrap=document.createElement('div');wrap.innerHTML=heralds();
+ if(wrap.firstElementChild)existing.replaceWith(wrap.firstElementChild);
+}
+function refreshLiveView(){
+ if(liveViewBlocked())return;
+ if(V.tab==='quests'&&!V.open)render();
+ else refreshWeatherHeader();
+}
+function refreshTimeSensitiveUI(){
+ if(document.hidden)return;
+ if(document.documentElement.dataset.season!==currentSeason())applySeason();
+ refreshLiveView();
+ autoSky();
+}
+setInterval(refreshTimeSensitiveUI,60000);
 
 document.addEventListener("keydown",e=>{
   if(e.key==='Escape'&&gallery){closeChronicleGallery();return}
@@ -2375,8 +2541,8 @@ document.addEventListener("keydown",e=>{
   if(e.key==="ArrowLeft"){e.preventDefault();turn(-15)}
   if(e.key==="ArrowRight"){e.preventDefault();turn(15)}
 });
-render();
 syncHome();
+render();
 showWelcome();
 // Try immediately on launch (allowed on some browsers); iPhone Safari will
 // start on the first real touch if its autoplay policy rejects this attempt.
@@ -2384,10 +2550,13 @@ if(CFG.music){
  applyWaywardMusicVolume();
  waywardMusic.play().catch(()=>{}); // iOS: first user touch listener retries
 }
-function autoSky(){try{if(!CFG.auto)return;const now=Date.now(),k=SKY;if(!V.busy&&(!k||!k.w||now-k.t>54e5))readSkies(true);if(!tideBusy&&(!TIDE||now-TIDE.t>6*36e5))readTides(true)}catch(e){}}
+function autoSky(){try{if(!CFG.auto||document.hidden||resetInProgress||backupBusy)return;const now=Date.now(),k=SKY;
+ if(!V.busy&&now-lastSkyAttempt>300000&&(!k||!k.w||now-k.t>54e5))readSkies(true);
+ if(!tideBusy&&now-lastTideAttempt>300000&&(!TIDE||now-TIDE.t>6*36e5))readTides(true)
+}catch(e){}}
 setTimeout(autoSky,800);
 document.addEventListener('input',e=>{if(e.target?.id!=='music-volume')return;CFG.musicVolume=Math.max(0,Math.min(100,Number(e.target.value)||0));const out=document.getElementById('music-volume-value');if(out)out.textContent=Math.round(CFG.musicVolume)+'%';applyWaywardMusicVolume();cfgSave();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)waywardMusic.pause();else{autoSky();if(CFG.music)updateWaywardMusic(false)}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)waywardMusic.pause();else{refreshTimeSensitiveUI();if(CFG.music)updateWaywardMusic(false)}});
 
 // Installable web-app support. Never change existing save keys or photo database.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

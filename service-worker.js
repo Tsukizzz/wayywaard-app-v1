@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wayward-pwa-v32-main-tab-swipe';
+const CACHE_NAME = 'wayward-pwa-v33-reliability';
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './wayward-background.mp3', './icons/icon-192-compass-v3.png', './icons/icon-512-compass-v3.png', './icons/icon-512-maskable-compass-v3.png', './icons/apple-touch-icon-compass-v3.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
@@ -11,15 +11,29 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
-  if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE_NAME).then(cache => cache.put('./index.html', copy)); }
-      return res;
-    }).catch(() => caches.match('./index.html')));
+  const scopePath = new URL(self.registration.scope).pathname;
+  const appNavigation = url.pathname === scopePath || url.pathname === scopePath + 'index.html';
+  if (req.mode === 'navigate' && appNavigation) {
+    event.respondWith((async () => {
+      try {
+        const res = await fetch(req);
+        if (res.status >= 500) throw Error('App temporarily unavailable');
+        if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
+          try { await (await caches.open(CACHE_NAME)).put('./index.html', res.clone()); } catch (_) {}
+        }
+        return res;
+      } catch (_) {
+        return (await (await caches.open(CACHE_NAME)).match('./index.html')) || Response.error();
+      }
+    })());
     return;
   }
-  event.respondWith(caches.match(req).then(cached => cached || fetch(req).then(res => {
-    if (res.ok) { const copy = res.clone(); caches.open(CACHE_NAME).then(cache => cache.put(req, copy)); }
+  if (req.mode === 'navigate') return;
+  event.respondWith((async () => {
+    const cached = await caches.match(req);
+    if (cached) return cached;
+    const res = await fetch(req);
+    if (res.ok) { try { await (await caches.open(CACHE_NAME)).put(req, res.clone()); } catch (_) {} }
     return res;
-  })));
+  })());
 });
