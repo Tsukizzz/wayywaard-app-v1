@@ -750,18 +750,26 @@ const ENC=[
 function encounter(q){if(!S.enc&&q.ll&&Math.random()<.35){S.enc={i:Math.floor(Math.random()*ENC.length),at:q.place};save()}}
 const extra=q=>{const nr=Q.filter(x=>(x.rum||(x.cond&&!x.win))&&vis(x)&&!S.seen[x.id]);nr.forEach(x=>S.seen[x.id]=1);const u=[...Q.filter(x=>x.req===q.id&&!x.rum),...nr];return u.length?` New quest${u.length>1?"s":""} unlocked: ${u.map(x=>esc(x.t)).join(", ")}.`:""};
 const SUNLL=HOME;
-function sunInfo(off){
- const ymd=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(Date.now()+(off||0)*864e5));
- const J=Date.parse(ymd+'T12:00:00Z')/864e5+2440587.5,r=Math.PI/180;
- const n=Math.round(J-2451545-0.0009+SUNLL[1]/360),Js=n+0.0009-SUNLL[1]/360;
- const M=(357.5291+0.98560028*Js)%360;
- const C=1.9148*Math.sin(M*r)+0.02*Math.sin(2*M*r)+0.0003*Math.sin(3*M*r);
- const L=(M+C+180+102.9372)%360;
- const Jt=2451545+Js+0.0053*Math.sin(M*r)-0.0069*Math.sin(2*L*r);
- const dec=Math.asin(Math.sin(L*r)*Math.sin(23.44*r));
- const w=Math.acos((Math.sin(-0.833*r)-Math.sin(SUNLL[0]*r)*Math.sin(dec))/(Math.cos(SUNLL[0]*r)*Math.cos(dec)));
- const d=j=>new Date((j-2440587.5)*864e5);
- return{rise:d(Jt-w/(2*Math.PI)),set:d(Jt+w/(2*Math.PI))};
+function sunInfo(off=0){
+ // Use local UK calendar components, not locale-formatted date parsing:
+ // Safari may format en-CA as DD/MM/YYYY, which Date.parse cannot reliably read.
+ const shifted=new Date(Date.now()+off*864e5);
+ const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(shifted);
+ const part=k=>Number(parts.find(p=>p.type===k).value);
+ const noon=Date.UTC(part('year'),part('month')-1,part('day'),12);
+ const rad=Math.PI/180, lat=SUNLL[0], lon=SUNLL[1];
+ const J=noon/864e5+2440587.5;
+ const n=Math.round(J-2451545.0009+lon/360);
+ const Js=2451545.0009-lon/360+n;
+ const M=(357.5291+0.98560028*(Js-2451545))*rad;
+ const C=(1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M))*rad;
+ const L=M+C+Math.PI+102.9372*rad;
+ const transit=Js+0.0053*Math.sin(M)-0.0069*Math.sin(2*L);
+ const dec=Math.asin(Math.sin(L)*Math.sin(23.44*rad));
+ const cosW=(Math.sin(-0.833*rad)-Math.sin(lat*rad)*Math.sin(dec))/(Math.cos(lat*rad)*Math.cos(dec));
+ const w=Math.acos(Math.max(-1,Math.min(1,cosW)));
+ const date=j=>new Date((j-2440587.5)*864e5);
+ return {rise:date(transit-w/(2*Math.PI)),set:date(transit+w/(2*Math.PI))};
 }
 const tm=d=>d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'});
 const dur=ms=>{const m=Math.max(0,Math.round(ms/6e4));return Math.floor(m/60)+'h '+(m%60)+'m'};
