@@ -462,14 +462,18 @@ input,select,textarea{max-width:100%;border-radius:3px}
 
 /* Main-tab swipe motion is clipped only during the animation.
    No extra scroll container or ancestor touch-action on the map. */
-#tab-viewport.tab-swipe-clipped{overflow-x:clip;overflow-y:visible}
+#tab-viewport{position:relative}
+#tab-viewport.tab-swipe-clipped{overflow-x:clip;overflow-y:clip}
+#tab-viewport.tab-swipe-clipped #app,.tab-swipe-preview{will-change:transform}
+.tab-swipe-preview{position:absolute;top:0;width:100%;pointer-events:none;user-select:none;-webkit-user-select:none;overflow:hidden;contain:layout paint style}
+
 /* Touch-friendly Chronicle gallery with a real sliding photograph transition. */
 .gallery-lightbox{z-index:10030;touch-action:pan-y;gap:0;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px))}
 .gallery-toolbar{width:100%;max-width:900px;display:flex;align-items:center;justify-content:space-between;color:#e8d5a9;font-family:Cinzel,serif;font-size:.85rem;padding-bottom:12px}
 .gallery-toolbar button{border-color:#8c774e;background:#1c2025;border-radius:6px}
 .gallery-viewport{position:relative;flex:1;min-height:0;width:100%;max-width:900px;overflow:hidden;touch-action:pan-y}
 .gallery-track{position:relative;width:100%;height:100%;will-change:transform}
-.gallery-frame{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.gallery-frame{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 /* Hide the unused photo frame rather than displaying fallback text over the current image. */
 .gallery-frame img:not([src]),.gallery-frame img[src=""]{visibility:hidden}
 .gallery-frame img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-select:none}
@@ -1493,7 +1497,8 @@ const inRange=q=>q.b==null&&!q.ll||q.mi<=reach();
 const pts=sk=>lvl(xpOf(sk))-1-PERKS.filter(p=>p.sk===sk&&has(p.id)).length;
 const canBuy=p=>!has(p.id)&&pts(p.sk)>0&&lvl(xpOf(p.sk))>=p.tier+1&&(p.req||[]).every(has);
 function bounties(){const now=new Date(),day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/864e5);const o=Q.filter(q=>!S.done[q.id]&&inRange(q)&&vis(q));if(!o.length)return[];const out=[];for(let i=0;i<(has("c3")?2:1);i++){const q=o[(day*7+i*3)%o.length];if(!out.includes(q))out.push(q)}return out}
-const isB=q=>bounties().includes(q);
+let bountyRenderCache=null;
+const isB=q=>(bountyRenderCache||bounties()).includes(q);
 function reward(q,fr){const a=1+PERKS.filter(p=>p.sk===q.sk&&has(p.id)).reduce((s,p)=>s+(p.xp||0)+(p.outdoor&&q.ll?p.outdoor:0)+(p.mapped&&q.ll?p.mapped:0)+(p.home&&!q.ll?p.home:0)+(p.repeat&&q.rep?p.repeat:0),0)+(has("c2")?.1:0)+(fr&&has("f2")?.25:0);return Math.round(q.xp*a*(isB(q)?2:1)*(q.ev?1.5:1))}
 const nd=f=>Q.filter(q=>S.done[q.id]&&f(q)).length;
 const FEATS=[
@@ -1553,15 +1558,17 @@ function skills2(){
 }
 // On entering the Map tab, position the horizontally scrollable map over Home.
 // Use the actual rendered SVG width, so this works on narrow iPhone screens.
+function centerMapScroller(scroller){
+ const svg=scroller?.querySelector('svg');
+ if(!scroller||!svg)return false;
+ const width=svg.getBoundingClientRect().width;if(!width||!scroller.clientWidth)return false;
+ const target=(HOME[1]+4.36)/.7*width-scroller.clientWidth/2;
+ scroller.scrollLeft=Math.max(0,Math.min(target,scroller.scrollWidth-scroller.clientWidth));
+ return true;
+}
 function centerMapOnHome(){
- requestAnimationFrame(()=>{
-  const scroller=document.querySelector('.mapw');
-  const svg=scroller?.querySelector('svg');
-  if(!scroller||!svg)return;
-  const homeX=(HOME[1]+4.36)/.7*svg.getBoundingClientRect().width;
-  const target=homeX-scroller.clientWidth/2;
-  scroller.scrollLeft=Math.max(0,Math.min(target,scroller.scrollWidth-scroller.clientWidth));
- });
+ if(!centerMapScroller(document.querySelector('#app .mapw')))
+  requestAnimationFrame(()=>centerMapScroller(document.querySelector('#app .mapw')));
 }
 function mapv(){
  const P=c=>[(c[1]+4.36)/.7*900,(51.7-c[0])/.24*500],h=P(HOME),R=reach()*30.2,sq=Q.find(x=>x.id===V.sel);
@@ -1633,11 +1640,11 @@ const MAIN_TABS=[["quests","Quests"],["map","Map"],["skills","Skills"],["journal
 function nav(){
   document.getElementById("nav").innerHTML=MAIN_TABS.map(([k,n])=>`<button data-tab="${k}" aria-current="${V.tab===k}">${n}</button>`).join("");
 }
-function selectMainTab(tab,fromSwipe=false){
+function selectMainTab(tab,fromSwipe=false,prepared=null){
   if(!MAIN_TABS.some(([id])=>id===tab))return;
   if(fromSwipe)V.open=false;
   V.tab=tab;V.reset=false;
-  render();
+  render(prepared);
   // A fresh swipe opens the tab at the top, not partway down a long list.
   if(fromSwipe){
     try{window.scrollTo({top:0,left:0,behavior:'instant'})}
@@ -1807,8 +1814,14 @@ function skills(){
     return `<div class="sk"><div class="row"><h3>${SK[k].n}</h3><span>${rank(l)}, level ${l}</span></div><p>${SK[k].d}</p><div class="bar"><i style="width:${pct}%"></i></div><p>${x} experience, ${100-pct} to the next level</p></div>`;
   }).join("")+`</div>`;
 }
-document.addEventListener('toggle',e=>{if(e.target.matches?.('.journal-entry')){const entries=[...document.querySelectorAll('.journal-entry')];const i=entries.indexOf(e.target);const row=e.target.querySelector('summary');if(i>=0){const all=chronicleEntries();if(e.target.open&&all[i])V.journalExpanded=String(all[i].t)+'-'+i;else if(!e.target.open)V.journalExpanded=null;}}},true);
-function render(){
+document.addEventListener('toggle',e=>{if(e.target.matches?.('.journal-entry')&&e.target.closest('#app')){const entries=[...document.querySelectorAll('#app .journal-entry')];const i=entries.indexOf(e.target);const row=e.target.querySelector('summary');if(i>=0){const all=chronicleEntries();if(e.target.open&&all[i])V.journalExpanded=String(all[i].t)+'-'+i;else if(!e.target.open)V.journalExpanded=null;}}},true);
+function tabContent(tab){
+ // Quest cards repeatedly ask about the same daily bounty; calculate once per page.
+ const previous=bountyRenderCache;
+ try{bountyRenderCache=tab==='quests'?bounties():previous;return tab==='quests'?quests():tab==='map'?heralds()+mapv():tab==='skills'?skills2():journal2()}
+ finally{bountyRenderCache=previous}
+}
+function render(prepared=null){
   cancelMainTabSwipe();
   if(V.tab==='rumours')V.tab='quests';
   syncSeasonalQuests();
@@ -1818,7 +1831,14 @@ function render(){
   const existingOffset=existingScroller?existingScroller.scrollLeft:null;
   syncAchievements(false);plate2();hud();nav();
   photoRenderVersion++;clearPhotoURLs();
-  const html=V.tab==="quests"?quests():V.tab==="map"?heralds()+mapv():V.tab==="skills"?skills2():journal2();
+  if(prepared?.tab===V.tab&&prepared.el){
+    // Adopt the exact page that just slid into place, without rebuilding the
+    // quest list/map a second time at the end of the animation.
+    app.replaceChildren(...Array.from(prepared.el.childNodes));
+    for(const [node,id] of prepared.ids)node.id=id;
+    hydratePhotos();showPhotoDraft();return;
+  }
+  const html=tabContent(V.tab);
   if(existingScroller && V.tab==='map'){
     // Keep the ACTUAL scrolling element alive. Replacing it resets horizontal
     // scroll to zero in iOS Safari, even if scrollLeft is restored afterwards.
@@ -2074,126 +2094,176 @@ document.addEventListener('change',async e=>{const el=e.target;if(resetInProgres
 }if(el.id==='photo-backup-input'){const file=el.files&&el.files[0];if(!file)return;if(photoWrites||backupBusy){toast('Please wait','Finish the current photograph operation first.');el.value='';return}
  backupBusy=true;try{const count=await restorePhotoBackup(file);toast('Photographs restored',count+' memories imported.');render()}catch(err){toast('Photo restore failed',err.message)}finally{backupBusy=false}el.value=''}});
 
-// Chronicle photo gallery: navigate saved photographs with a finger-following slide.
-// Only stored photos are included; object URLs are released when the gallery closes.
+// Swipe motion is painted once per display frame; settling starts at that exact
+// offset, rather than resetting to the centre. Use one compositor animation.
+const swipeTransform=x=>`translate3d(${x}px,0,0)`;
+const swipeEase='cubic-bezier(.18,.78,.24,1)';
+function glideSwipe(node,from,to,duration){
+ node.style.transform=swipeTransform(to);
+ if(!swipeMotionOK()||duration===0)return null;
+ try{return node.animate([{transform:swipeTransform(from)},{transform:swipeTransform(to)}],
+  {duration,easing:swipeEase})}catch(e){return null}
+}
+function swipeDuration(distance,width,velocity=0){
+ return Math.round(Math.max(130,Math.min(310,170+110*Math.abs(distance)/Math.max(1,width)-Math.min(65,Math.abs(velocity)*45))));
+}
+function swipeSample(st,x){
+ const now=Date.now(),dt=now-st.lastAt;
+ if(dt>0)st.velocity=dt<120?(x-st.lastX)/dt:0;
+ st.lastAt=now;st.lastX=x;
+}
+function releaseVelocity(st){
+ return Date.now()-st.lastAt<100?(st.velocity||0):0;
+}
+// Chronicle gallery keeps three real, decoded image frames side by side.
+// Recycle the outgoing frame after the transition, never replace the visible image.
 let gallery=null,galleryOpening=false;
+function galleryControls(g){
+ g.layer.querySelector('.gallery-count').textContent=`${g.index+1} / ${g.keys.length}`;
+ g.layer.querySelector('[data-gallery-prev]').disabled=g.index===0;
+ g.layer.querySelector('[data-gallery-next]').disabled=g.index===g.keys.length-1;
+}
+function setGalleryOffset(g,x){
+ g.offset=x;g.track.style.transform=swipeTransform(x);
+}
+function queueGalleryOffset(g,x){
+ g.pendingOffset=x;
+ if(g.raf!=null)return;
+ g.raf=requestAnimationFrame(()=>{g.raf=null;if(gallery===g&&!g.busy)setGalleryOffset(g,g.pendingOffset)});
+}
+function stopGalleryFrame(g){if(g.raf!=null){cancelAnimationFrame(g.raf);g.raf=null}}
+function releaseGallerySlot(g,slot){
+ slot.token++;slot.index=null;slot.ready=false;slot.promise=null;
+ slot.img.removeAttribute('src');slot.frame.setAttribute('aria-hidden','true');slot.img.alt='';
+ if(slot.url){URL.revokeObjectURL(slot.url);slot.url=null}
+}
+async function loadGallerySlot(g,slot,index){
+ const token=++slot.token;
+ try{
+  const blob=await photoOp('get',g.keys[index]);
+  if(!blob||gallery!==g||slot.token!==token)return false;
+  const url=URL.createObjectURL(blob);slot.url=url;slot.img.src=url;
+  // In Safari, assigning src is not sufficient; wait for the pixels to decode.
+  if(typeof slot.img.decode==='function'){
+   let timer;
+   try{await Promise.race([slot.img.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Image decoding timed out')),5000)})])}catch(e){
+    if(!slot.img.complete||!slot.img.naturalWidth)throw e;
+   }finally{clearTimeout(timer)}
+  }else if(!slot.img.complete){
+   await new Promise((ok,no)=>{slot.img.addEventListener('load',ok,{once:true});slot.img.addEventListener('error',no,{once:true})});
+  }
+  if(gallery!==g||slot.token!==token)return false;
+  slot.ready=slot.img.naturalWidth>0;return slot.ready;
+ }catch(e){return false}
+}
+function primeGallery(g){
+ const wanted=[g.index-1,g.index,g.index+1].filter(i=>i>=0&&i<g.keys.length);
+ for(const slot of g.slots)if(slot.index!==null&&!wanted.includes(slot.index))releaseGallerySlot(g,slot);
+ for(const index of wanted){
+  let slot=g.slots.find(s=>s.index===index);
+  if(!slot){
+   slot=g.slots.find(s=>s.index===null);slot.index=index;slot.ready=false;
+   slot.promise=loadGallerySlot(g,slot,index);
+  }
+  const current=index===g.index;
+  slot.frame.style.transform=`translate3d(${(index-g.index)*100}%,0,0)`;
+  slot.frame.setAttribute('aria-hidden',String(!current));slot.img.alt=current?'Chronicle memory':'';
+ }
+ for(const slot of g.slots)if(slot.index===null)slot.frame.style.transform='translate3d(200%,0,0)';
+}
 async function openChronicleGallery(clicked){
  if(gallery||galleryOpening||resetInProgress||backupBusy)return;
  galleryOpening=true;
  try{
- const key=clicked.closest('[data-photo-display]')?.dataset.photoDisplay;
- const entries=chronicleEntries();
- const order=[...new Set(entries.map(e=>chroniclePhotoKey(e)))];
- const available=new Set(await photoOp('all'));
- if(resetInProgress||backupBusy||!clicked.isConnected)return;
- const keys=order.filter(k=>available.has(k));
- if(!keys.length)return;
- const index=keys.indexOf(key);
- if(index<0)return;
- const layer=document.createElement('div');
- layer.className='photo-lightbox gallery-lightbox';
- layer.setAttribute('role','dialog');layer.setAttribute('aria-modal','true');
- layer.setAttribute('aria-label','Chronicle photograph gallery');
- layer.innerHTML=`<div class="gallery-toolbar"><span class="gallery-count" aria-live="polite"></span><button type="button" data-gallery-close aria-label="Close gallery">Close ✕</button></div><div class="gallery-viewport"><div class="gallery-track"><div class="gallery-frame"><img alt="Chronicle memory"></div><div class="gallery-frame" aria-hidden="true"><img alt=""></div></div></div><div class="gallery-controls"><button type="button" data-gallery-prev aria-label="Previous photograph">‹</button><span>Swipe to browse memories</span><button type="button" data-gallery-next aria-label="Next photograph">›</button></div>`;
- document.body.appendChild(layer);
- gallery={layer,keys,index,urls:new Map(),busy:false,touch:null};
- const preload=async i=>{
-  if(i<0||i>=keys.length||gallery?.layer!==layer)return null;
-  if(gallery.urls.has(i))return gallery.urls.get(i);
-  let blob;try{blob=await photoOp('get',keys[i])}catch(e){return null}
-  if(!blob||gallery?.layer!==layer)return null;
-  if(gallery.urls.has(i))return gallery.urls.get(i);
-  const url=URL.createObjectURL(blob);gallery.urls.set(i,url);return url;
- };
- gallery.preload=preload;
- const img=layer.querySelector('.gallery-frame img');
- const first=await preload(index);
- if(gallery?.layer!==layer)return;
- if(!first){closeChronicleGallery();throw Error('The photograph is unavailable.')}
- img.src=first;
- layer.querySelector('.gallery-count').textContent=`${index+1} / ${keys.length}`;
- layer.querySelector('[data-gallery-prev]').disabled=index===0;
- layer.querySelector('[data-gallery-next]').disabled=index===keys.length-1;
- preload(index-1);preload(index+1);
- layer.querySelector('[data-gallery-close]').addEventListener('click',closeChronicleGallery);
- layer.querySelector('[data-gallery-prev]').addEventListener('click',()=>slideChronicleGallery(-1));
- layer.querySelector('[data-gallery-next]').addEventListener('click',()=>slideChronicleGallery(1));
- layer.addEventListener('click',e=>{if(e.target===layer)closeChronicleGallery()});
- layer.querySelector('.gallery-viewport').addEventListener('touchstart',e=>{
-  if(e.touches.length!==1||gallery?.busy)return;
-  const t=e.touches[0];gallery.touch={x:t.clientX,y:t.clientY,dx:0,axis:null};
- },{passive:true});
- layer.querySelector('.gallery-viewport').addEventListener('touchmove',e=>{
-  const g=gallery,st=g?.touch;if(!st||e.touches.length!==1||g.busy)return;
-  const t=e.touches[0],dx=t.clientX-st.x,dy=t.clientY-st.y;
-  if(!st.axis&&Math.max(Math.abs(dx),Math.abs(dy))>9)st.axis=Math.abs(dx)>Math.abs(dy)*1.2?'horizontal':'vertical';
-  if(st.axis!=='horizontal')return;
-  if(e.cancelable)e.preventDefault();
-  st.dx=dx;
-  const edge=(dx>0&&g.index===0)||(dx<0&&g.index===g.keys.length-1);
-  g.layer.querySelector('.gallery-track').style.transform=`translate3d(${edge?dx*.22:dx}px,0,0)`;
- },{passive:false});
- layer.querySelector('.gallery-viewport').addEventListener('touchend',e=>{
-  const g=gallery,st=g?.touch;if(!st||g.busy)return;
-  g.touch=null;
-  if(st.axis==='horizontal'&&Math.abs(st.dx)>65){
-   slideChronicleGallery(st.dx<0?1:-1);
-  }else{
-   const track=g.layer.querySelector('.gallery-track');
-   track.style.transition='transform 190ms ease-out';track.style.transform='translate3d(0,0,0)';
-   setTimeout(()=>{if(track.isConnected)track.style.transition=''},200);
-  }
- },{passive:true});
- layer.querySelector('.gallery-viewport').addEventListener('touchcancel',()=>{
-  const g=gallery;if(!g)return;g.touch=null;
-  const track=g.layer.querySelector('.gallery-track');track.style.transition='transform 180ms ease-out';track.style.transform='translate3d(0,0,0)';
- },{passive:true});
+  const key=clicked.closest('[data-photo-display]')?.dataset.photoDisplay;
+  const order=[...new Set(chronicleEntries().map(e=>chroniclePhotoKey(e)))];
+  const available=new Set(await photoOp('all'));
+  if(resetInProgress||backupBusy||!clicked.isConnected)return;
+  const keys=order.filter(k=>available.has(k)),index=keys.indexOf(key);
+  if(index<0)return;
+  const layer=document.createElement('div');
+  layer.className='photo-lightbox gallery-lightbox';
+  layer.setAttribute('role','dialog');layer.setAttribute('aria-modal','true');
+  layer.setAttribute('aria-label','Chronicle photograph gallery');
+  layer.innerHTML=`<div class="gallery-toolbar"><span class="gallery-count" aria-live="polite"></span><button type="button" data-gallery-close aria-label="Close gallery">Close ✕</button></div><div class="gallery-viewport"><div class="gallery-track">${Array.from({length:3},()=>'<div class="gallery-frame" aria-hidden="true"><img alt="" draggable="false"></div>').join('')}</div></div><div class="gallery-controls"><button type="button" data-gallery-prev aria-label="Previous photograph">‹</button><span>Swipe to browse memories</span><button type="button" data-gallery-next aria-label="Next photograph">›</button></div>`;
+  document.body.appendChild(layer);
+  const viewport=layer.querySelector('.gallery-viewport'),track=layer.querySelector('.gallery-track');
+  const g=gallery={layer,viewport,track,keys,index,busy:false,touch:null,offset:0,raf:null,animation:null,slots:[...track.querySelectorAll('.gallery-frame')].map(frame=>({frame,img:frame.querySelector('img'),index:null,url:null,ready:false,token:0,promise:null}))};
+  galleryControls(g);primeGallery(g);
+  layer.querySelector('[data-gallery-close]').addEventListener('click',closeChronicleGallery);
+  layer.querySelector('[data-gallery-prev]').addEventListener('click',()=>slideChronicleGallery(-1));
+  layer.querySelector('[data-gallery-next]').addEventListener('click',()=>slideChronicleGallery(1));
+  layer.addEventListener('click',e=>{if(e.target===layer)closeChronicleGallery()});
+  viewport.addEventListener('touchstart',e=>{
+   if(e.touches.length!==1||gallery!==g||g.busy)return;
+   const t=e.touches[0];g.touch={id:t.identifier,x:t.clientX,y:t.clientY,dx:0,axis:null,lastX:t.clientX,lastAt:Date.now(),velocity:0};
+  },{passive:true});
+  viewport.addEventListener('touchmove',e=>{
+   const st=g.touch;if(gallery!==g||!st||g.busy)return;
+   if(e.touches.length!==1){g.touch=null;settleGallery(g,0,0);return}
+   const t=e.touches[0];if(t.identifier!==st.id)return;
+   const dx=t.clientX-st.x,dy=t.clientY-st.y;
+   if(!st.axis&&Math.max(Math.abs(dx),Math.abs(dy))>8)st.axis=Math.abs(dx)>Math.abs(dy)*1.2?'horizontal':'vertical';
+   if(st.axis!=='horizontal')return;
+   if(e.cancelable)e.preventDefault();
+   swipeSample(st,t.clientX);st.dx=dx;
+   if(!swipeMotionOK())return;
+   const neighbor=g.slots.find(s=>s.index===g.index+(dx<0?1:-1));
+   const width=g.viewport.clientWidth||window.innerWidth;
+   const offset=neighbor?.ready?Math.max(-width,Math.min(width,dx)):Math.sign(dx)*Math.min(width*.17,Math.abs(dx)*.24);
+   queueGalleryOffset(g,offset);
+  },{passive:false});
+  viewport.addEventListener('touchend',e=>{
+   const st=g.touch;if(gallery!==g||!st||g.busy)return;
+   g.touch=null;
+   const t=Array.from(e.changedTouches).find(t=>t.identifier===st.id);
+   const dx=t?t.clientX-st.x:st.dx,dy=t?t.clientY-st.y:0;
+   const velocity=releaseVelocity(st),width=g.viewport.clientWidth||window.innerWidth;
+   const commit=st.axis==='horizontal'&&Math.abs(dx)>Math.abs(dy)*1.2&&
+    (Math.abs(dx)>=Math.max(55,width*.18)||(Math.abs(dx)>30&&Math.abs(velocity)>.45&&Math.sign(velocity)===Math.sign(dx)));
+   if(commit)slideChronicleGallery(dx<0?1:-1,velocity);
+   else settleGallery(g,0,0);
+  },{passive:true});
+  viewport.addEventListener('touchcancel',()=>{if(gallery===g&&!g.busy){g.touch=null;settleGallery(g,0,0)}},{passive:true});
+  const initial=g.slots.find(s=>s.index===index);
+  if(!await initial.promise&&gallery===g){closeChronicleGallery();toast('Photo unavailable','The photograph could not be opened. Please try again.')}
  }catch(err){if(gallery)closeChronicleGallery();toast('Photo unavailable','The photograph could not be opened. Please try again.')}
  finally{galleryOpening=false}
 }
 function closeChronicleGallery(){
- if(!gallery)return;
- gallery.layer.remove();
- for(const url of gallery.urls.values())URL.revokeObjectURL(url);
- gallery=null;
+ const g=gallery;if(!g)return;
+ gallery=null;stopGalleryFrame(g);g.animation?.cancel();g.layer.remove();
+ for(const slot of g.slots)releaseGallerySlot(g,slot);
 }
-async function slideChronicleGallery(direction){
- const g=gallery;if(!g||g.busy)return;
- const next=g.index+direction,track=g.layer.querySelector('.gallery-track');
- if(next<0||next>=g.keys.length){
-  track.style.transition='transform 180ms ease-out';track.style.transform='translate3d(0,0,0)';
-  setTimeout(()=>{if(track.isConnected)track.style.transition=''},200);return;
- }
- g.busy=true;
- const url=await g.preload(next);
- if(gallery!==g){return}
- if(!url){g.busy=false;track.style.transition='transform 180ms ease-out';track.style.transform='translate3d(0,0,0)';return}
- const frames=[...track.querySelectorAll('.gallery-frame')];
- const current=frames[0],incoming=frames[1];
- incoming.querySelector('img').src=url;
- const width=g.layer.querySelector('.gallery-viewport').clientWidth;
- incoming.style.transform=`translate3d(${direction*width}px,0,0)`;
- track.style.transition='none';
- track.style.transform='translate3d(0,0,0)';
- // Wait for the next paint so Safari reliably animates from the start position.
- requestAnimationFrame(()=>requestAnimationFrame(()=>{
+function settleGallery(g,direction,velocity=0){
+ if(gallery!==g)return;
+ stopGalleryFrame(g);g.busy=true;
+ const width=g.viewport.clientWidth||window.innerWidth;
+ const from=g.offset,to=-direction*width;
+ const finish=()=>{
   if(gallery!==g)return;
-  track.style.transition=window.matchMedia('(prefers-reduced-motion:reduce)').matches?'none':'transform 260ms cubic-bezier(.22,.72,.2,1)';
-  track.style.transform=`translate3d(${-direction*width}px,0,0)`;
-  setTimeout(()=>{
-   if(gallery!==g)return;
-   current.querySelector('img').src=url;
-   incoming.querySelector('img').removeAttribute('src');
-   incoming.style.transform='';
-   track.style.transition='none';track.style.transform='translate3d(0,0,0)';
-   g.index=next;g.busy=false;
-   g.layer.querySelector('.gallery-count').textContent=`${next+1} / ${g.keys.length}`;
-   g.layer.querySelector('[data-gallery-prev]').disabled=next===0;
-   g.layer.querySelector('[data-gallery-next]').disabled=next===g.keys.length-1;
-   g.preload(next+direction);
-  },window.matchMedia('(prefers-reduced-motion:reduce)').matches?0:280);
- }));
+  g.animation=null;
+  if(direction){g.index+=direction;primeGallery(g);galleryControls(g)}
+  setGalleryOffset(g,0);g.busy=false;
+ };
+ const duration=direction?swipeDuration(to-from,width,velocity):180;
+ const animation=glideSwipe(g.track,from,to,from===to?0:duration);
+ g.animation=animation;
+ if(animation)animation.onfinish=finish;else finish();
 }
+async function slideChronicleGallery(direction,velocity=0){
+ const g=gallery;if(!g||g.busy)return;
+ const next=g.index+direction,slot=g.slots.find(s=>s.index===next);
+ if(!slot){settleGallery(g,0);return}
+ stopGalleryFrame(g);g.busy=true;g.touch=null;
+ // Neighbor loading normally finished before the gesture began. Do not slide
+ // toward an empty picture if storage or decoding is still in progress.
+ const ready=slot.ready||await slot.promise;
+ if(gallery!==g)return;
+ if(!ready){settleGallery(g,0);return}
+ settleGallery(g,direction,velocity);
+}
+
 // Native scrolling remains in charge for the entire gesture, including iOS
 // rubber-band overscroll. Observe the finger only; never cancel touch scrolling.
 let pullRefresh=null,pullBusy=false,pullClickGuard=0;
@@ -2366,6 +2436,7 @@ document.addEventListener('touchcancel',()=>{const start=questSwipe;questSwipe=n
 // Main-tab swipes use their own gesture candidate. Never hand a touch that
 // started on the map, a quest detail or an overlay to tab navigation.
 let mainTabGesture=null,mainTabAnimation=null,mainTabPainted=false,mainTabClickGuard=0;
+let mainTabPreview=null,mainTabRAF=null,mainTabOffset=0,mainTabCommit=null;
 const mainTabSwipeZone='#app,main .top,main .season-landscape';
 const mainTabSwipeExcluded='#compass,nav,.mapw,.map,.dw.open,.photo-lightbox,.mod,.welcome-layer,.quest-celebration,#daily-intro-layer,input,textarea,select,[contenteditable],[role="slider"],a';
 const mainTabScrollY=()=>window.scrollY ?? document.scrollingElement?.scrollTop ?? 0;
@@ -2378,68 +2449,118 @@ function canSwipeMainTabs(){
 }
 function onMainTabSwipeSurface(target){
  if(!target?.closest?.(mainTabSwipeZone)||target.closest(mainTabSwipeExcluded))return false;
- // Reserve native scrolling for any horizontally scrollable element, not
- // just the map. No touch-action restrictions are placed on its ancestors.
  for(let el=target;el&&el!==document.body;el=el.parentElement){
   if(el.scrollWidth>el.clientWidth+2&&/auto|scroll/.test(getComputedStyle(el).overflowX))return false;
  }
  return true;
 }
+function stopMainTabPaint(){
+ if(mainTabRAF!=null){cancelAnimationFrame(mainTabRAF);mainTabRAF=null}
+}
 function clearMainTabMotion(){
- const animation=mainTabAnimation;
- mainTabAnimation=null;
+ stopMainTabPaint();
+ const animation=mainTabAnimation;mainTabAnimation=null;mainTabCommit=null;
  if(animation)animation.cancel();
+ if(mainTabPreview){mainTabPreview.el.remove();mainTabPreview=null}
  if(mainTabPainted){
   document.getElementById('app').style.removeProperty('transform');
-  document.getElementById('tab-viewport').classList.remove('tab-swipe-clipped');
+  const wrap=document.getElementById('tab-viewport');
+  wrap.classList.remove('tab-swipe-clipped');wrap.style.removeProperty('min-height');
   mainTabPainted=false;
  }
+ mainTabOffset=0;
 }
 function cancelMainTabSwipe(){
  if(mainTabGesture?.axis==='horizontal')mainTabClickGuard=Date.now()+400;
  mainTabGesture=null;
  clearMainTabMotion();
 }
-function paintMainTabSwipe(offset){
- if(!swipeMotionOK())return;
- const app=document.getElementById('app');
- document.getElementById('tab-viewport').classList.add('tab-swipe-clipped');
- mainTabPainted=true;
- app.style.transform=`translate3d(${offset}px,0,0)`;
-}
-function settleMainTabMotion(from,duration=190,entering=false){
- clearMainTabMotion();
- if(!swipeMotionOK()||!from)return;
- const app=document.getElementById('app');
- if(typeof app.animate!=='function')return;
- document.getElementById('tab-viewport').classList.add('tab-swipe-clipped');
- mainTabPainted=true;
- let animation;
- try{animation=app.animate([
-  {transform:`translate3d(${from}px,0,0)`,opacity:entering?0.85:1},
-  {transform:'translate3d(0,0,0)',opacity:1}
- ],{duration,easing:'cubic-bezier(.18,.75,.25,1)'});}
- catch(e){clearMainTabMotion();return}
- mainTabAnimation=animation;
- animation.onfinish=animation.oncancel=()=>{
-  if(mainTabAnimation!==animation)return;
-  mainTabAnimation=null;
-  clearMainTabMotion();
- };
-}
 function mainTabDestination(dx){
+ if(!dx)return null;
  const i=MAIN_TABS.findIndex(([id])=>id===V.tab);
  return i<0?null:MAIN_TABS[i+(dx<0?1:-1)]?.[0]??null;
 }
+// A noninteractive neighboring page is staged only while swiping. The real
+// page, save state and native map scroller stay in place until commit.
+function stageMainTab(dest,offset,width){
+ if(mainTabPreview?.tab===dest)return;
+ if(mainTabPreview){mainTabPreview.el.remove();mainTabPreview=null}
+ if(!dest)return;
+ const wrap=document.getElementById('tab-viewport'),el=document.createElement('div');
+ el.className='tab-swipe-preview';el.setAttribute('aria-hidden','true');el.inert=true;
+ const oldOpen=V.open,oldReset=V.reset;
+ try{
+  V.open=false;V.reset=false;
+  el.innerHTML=tabContent(dest);
+ }catch(e){return}
+ finally{V.open=oldOpen;V.reset=oldReset}
+ // Avoid duplicate IDs or screen-reader/focus targets in the temporary page.
+ const ids=[...el.querySelectorAll('[id]')].map(node=>[node,node.id]);
+ for(const [node] of ids)node.removeAttribute('id');
+ const rect=wrap.getBoundingClientRect();
+ const top=Math.max(0,-rect.top);
+ const side=MAIN_TABS.findIndex(([id])=>id===dest)>MAIN_TABS.findIndex(([id])=>id===V.tab)?1:-1;
+ el.style.top=top+'px';el.style.left=(side*width)+'px';
+ el.style.maxHeight=Math.max(0,window.innerHeight-Math.max(0,rect.top))+'px';
+ el.style.transform=swipeTransform(offset);
+ wrap.appendChild(el);
+ if(dest==='map')centerMapScroller(el.querySelector('.mapw'));
+ mainTabPreview={tab:dest,el,ids};
+}
+function paintMainTabSwipe(offset,dest){
+ if(!swipeMotionOK())return;
+ const app=document.getElementById('app'),wrap=document.getElementById('tab-viewport');
+ if(!mainTabPainted){
+  const rect=wrap.getBoundingClientRect();
+  wrap.style.minHeight=Math.max(wrap.clientHeight,window.innerHeight-Math.max(0,rect.top))+'px';
+  wrap.classList.add('tab-swipe-clipped');mainTabPainted=true;
+ }
+ stageMainTab(dest,offset,app.clientWidth||window.innerWidth);
+ mainTabOffset=offset;
+ app.style.transform=swipeTransform(offset);
+ if(mainTabPreview)mainTabPreview.el.style.transform=swipeTransform(offset);
+}
+function queueMainTabPaint(p){
+ if(mainTabRAF!=null)return;
+ mainTabRAF=requestAnimationFrame(()=>{
+  mainTabRAF=null;
+  if(mainTabGesture===p)paintMainTabSwipe(p.offset,p.dest);
+ });
+}
+function settleMainTabMotion(dest,dx,velocity=0){
+ stopMainTabPaint();
+ const app=document.getElementById('app'),width=app.clientWidth||window.innerWidth;
+ const from=mainTabOffset,sign=dx<0?-1:1;
+ const finish=()=>{
+  mainTabClickGuard=Date.now()+400;
+  const prepared=dest&&mainTabPreview?.tab===dest?mainTabPreview:null;
+  clearMainTabMotion();
+  if(dest){if(CFG.ui)sfx('tick');selectMainTab(dest,true,prepared)}
+ };
+ if(!swipeMotionOK()){finish();return}
+ // If the finger was released before the next paint, retain the last visible
+ // position. Prepare a neighbor if it was not yet rendered.
+ if(dest&&mainTabPreview?.tab!==dest)paintMainTabSwipe(from||sign*.01,dest);
+ const to=dest?sign*width:0;
+ if(from===to){finish();return}
+ const duration=dest?swipeDuration(to-from,width,velocity):180;
+ const outgoing=glideSwipe(app,from,to,duration);
+ const incoming=mainTabPreview?glideSwipe(mainTabPreview.el,from,to,duration):null;
+ if(!outgoing){finish();return}
+ const motion={cancel(){outgoing.cancel();incoming?.cancel()}};
+ mainTabAnimation=motion;mainTabCommit=dest?finish:null;
+ outgoing.onfinish=()=>{if(mainTabAnimation===motion)finish()};
+}
 document.addEventListener('touchstart',e=>{
- cancelMainTabSwipe();
- mainTabClickGuard=0;
+ // If a new touch arrives during a committed glide, finish that glide rather
+ // than reverting the already chosen destination. Never retarget an old node.
+ if(mainTabAnimation){if(mainTabCommit){mainTabCommit();return}clearMainTabMotion()}
+ cancelMainTabSwipe();mainTabClickGuard=0;
  if(e.touches.length!==1||!canSwipeMainTabs()||!onMainTabSwipeSurface(e.target))return;
  const t=e.touches[0];
- // Leave Safari's edge/back gesture to Safari; a tab swipe begins inside.
  if(t.clientX<22||t.clientX>window.innerWidth-22)return;
  mainTabGesture={id:t.identifier,tab:V.tab,x:t.clientX,y:t.clientY,
-  scroll:mainTabScrollY(),axis:null,offset:0,at:Date.now()};
+  scroll:mainTabScrollY(),axis:null,offset:0,dest:null,at:Date.now(),lastX:t.clientX,lastAt:Date.now(),velocity:0};
 },{passive:true});
 document.addEventListener('touchmove',e=>{
  const p=mainTabGesture;
@@ -2447,58 +2568,41 @@ document.addEventListener('touchmove',e=>{
  if(e.touches.length!==1||V.tab!==p.tab||!canSwipeMainTabs()){cancelMainTabSwipe();return}
  const t=e.touches[0];if(t.identifier!==p.id){cancelMainTabSwipe();return}
  const dx=t.clientX-p.x,dy=t.clientY-p.y,ax=Math.abs(dx),ay=Math.abs(dy);
- // Native vertical scrolling or the existing pull-to-refresh owns this touch.
- if(pullRefresh?.axis==='vertical'||Math.abs(mainTabScrollY()-p.scroll)>12){
-  cancelMainTabSwipe();return;
- }
+ if(pullRefresh?.axis==='vertical'||Math.abs(mainTabScrollY()-p.scroll)>12){cancelMainTabSwipe();return}
  if(!p.axis){
   if(Math.max(ax,ay)<12)return;
-  if(ax>=ay*1.5){
-   p.axis='horizontal';
-   // A horizontal tab gesture cannot also arm pull-to-refresh.
-   pullRefresh=null;resetPullIndicator();
-  }else{
-   // Be conservative with diagonal movement; it belongs to normal scrolling.
-   p.axis='other';return;
-  }
+  if(ax>=ay*1.5){p.axis='horizontal';pullRefresh=null;resetPullIndicator()}
+  else{p.axis='other';return}
  }
  if(p.axis!=='horizontal')return;
  if(e.cancelable)e.preventDefault();
- const hasNeighbour=Boolean(mainTabDestination(dx));
- const max=hasNeighbour?92:20;
- const resistance=hasNeighbour?0.65:0.18;
- p.offset=Math.sign(dx)*Math.min(max,ax*resistance);
- paintMainTabSwipe(p.offset);
+ swipeSample(p,t.clientX);
+ p.dest=mainTabDestination(dx);
+ const width=document.getElementById('app').clientWidth||window.innerWidth;
+ p.offset=Math.sign(dx)*(p.dest?Math.min(width,ax):Math.min(width*.10,ax*.18));
+ queueMainTabPaint(p);
 },{passive:false});
 document.addEventListener('touchend',e=>{
  const p=mainTabGesture;mainTabGesture=null;
  if(!p)return;
  const t=Array.from(e.changedTouches).find(t=>t.identifier===p.id);
- if(!t||e.touches.length||V.tab!==p.tab||!canSwipeMainTabs()){
-  clearMainTabMotion();return;
- }
+ if(!t||e.touches.length||V.tab!==p.tab||!canSwipeMainTabs()){clearMainTabMotion();return}
  if(p.axis!=='horizontal'){clearMainTabMotion();return}
  mainTabClickGuard=Date.now()+400;
- const dx=t.clientX-p.x,dy=t.clientY-p.y;
- const dest=mainTabDestination(dx);
+ const dx=t.clientX-p.x,dy=t.clientY-p.y,dest=mainTabDestination(dx),velocity=releaseVelocity(p);
  const threshold=Math.max(72,Math.min(100,window.innerWidth*.20));
- const commit=dest&&Math.abs(dx)>=threshold&&Math.abs(dx)>=Math.abs(dy)*1.3&&
-  Math.abs(mainTabScrollY()-p.scroll)<=12&&Date.now()-p.at<1800;
- if(!commit){settleMainTabMotion(p.offset,155);return}
- // Reuse the actual tab navigation, including Home-centering for Map.
- // Render once, then slide in the incoming tab. No cloned DOM or saves.
- clearMainTabMotion();
- if(CFG.ui)sfx('tick');
- selectMainTab(dest,true);
- const offset=(dx<0?1:-1)*Math.min(100,window.innerWidth*.25);
- settleMainTabMotion(offset,210,true);
+ const commit=dest&&(Math.abs(dx)>=threshold||(Math.abs(dx)>40&&Math.abs(velocity)>.5&&Math.sign(velocity)===Math.sign(dx)))&&
+  Math.abs(dx)>=Math.abs(dy)*1.3&&Math.abs(mainTabScrollY()-p.scroll)<=12&&Date.now()-p.at<1800;
+ settleMainTabMotion(commit?dest:null,dx,velocity);
 },{passive:true});
-document.addEventListener('touchcancel',cancelMainTabSwipe,{passive:true});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelMainTabSwipe()});
-// A completed or resisted swipe on a quest card is not a tap. A genuine
-// subsequent touch clears this guard so buttons and links stay responsive.
+document.addEventListener('touchcancel',()=>{
+ const p=mainTabGesture;mainTabGesture=null;
+ if(p?.axis==='horizontal'){mainTabClickGuard=Date.now()+400;settleMainTabMotion(null,p.offset)}
+ else if(!mainTabAnimation)clearMainTabMotion();
+},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mainTabCommit)mainTabCommit();else cancelMainTabSwipe()}});
 document.addEventListener('click',e=>{
- if(mainTabClickGuard>Date.now()&&e.detail>0){e.preventDefault();e.stopImmediatePropagation()}
+ if((mainTabAnimation||mainTabClickGuard>Date.now())&&e.detail>0){e.preventDefault();e.stopImmediatePropagation()}
 },true);
 
 document.addEventListener('click',e=>{if(e.target.classList?.contains('quest-celebration'))e.target.remove()});
