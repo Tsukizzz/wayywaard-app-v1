@@ -753,7 +753,7 @@ const SUNLL=HOME;
 function sunInfo(off){
  const ymd=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(Date.now()+(off||0)*864e5));
  const J=Date.parse(ymd+'T12:00:00Z')/864e5+2440587.5,r=Math.PI/180;
- const n=Math.ceil(J-2451545+0.0008),Js=n+SUNLL[1]/360;
+ const n=Math.round(J-2451545-0.0009+SUNLL[1]/360),Js=n+0.0009-SUNLL[1]/360;
  const M=(357.5291+0.98560028*Js)%360;
  const C=1.9148*Math.sin(M*r)+0.02*Math.sin(2*M*r)+0.0003*Math.sin(3*M*r);
  const L=(M+C+180+102.9372)%360;
@@ -1177,6 +1177,7 @@ function tidings(){
 }
 function heralds(){
  const sn=sunInfo(),n=Date.now(),k=getSky(),W=k&&k.w,T=TIDE&&Date.now()-TIDE.t<24*36e5&&Array.isArray(TIDE.events)&&TIDE.events.some(e=>e.time>Date.now())?TIDE:null,night=n<sn.rise||n>sn.set;
+ // Show the next actual solar transition, including tomorrow's dawn after sunset.
  const nextDawn=n<sn.rise?sn.rise:sunInfo(1).rise;
  const sv=night?'Dawn at '+tm(nextDawn):'Dusk at '+tm(sn.set);
  const wc=W?(W.cond==='clear'&&night?'moon':W.cond):'';
@@ -1792,7 +1793,17 @@ document.addEventListener('change',async e=>{const el=e.target;if(el.id==='desti
 document.addEventListener('click',e=>{if(e.target.classList?.contains('quest-celebration'))e.target.remove()});
 // Keep moment-sensitive availability current while avoiding disruption to typing or quest completion.
 setInterval(()=>{if(V.tab==='quests'&&!V.open&&!document.activeElement?.matches('input,textarea,select')&&!sealingQuests.size)render()},60000);
-setInterval(()=>{if(document.hidden)return;const old=document.querySelector('#app .hd');if(!old)return;const wrap=document.createElement('div');wrap.innerHTML=heralds();if(wrap.firstElementChild)old.replaceWith(wrap.firstElementChild)},60000);
+// Refresh the compact sun/weather header once per minute without redrawing the
+// quest list or scrollable map. Sunrise and sunset switch automatically.
+setInterval(()=>{
+ if(document.hidden)return;
+ const existing=document.querySelector('#app .hd');
+ if(!existing)return;
+ const wrap=document.createElement('div');
+ wrap.innerHTML=heralds();
+ const fresh=wrap.firstElementChild;
+ if(fresh)existing.replaceWith(fresh);
+},60000);
 
 document.addEventListener("keydown",e=>{
   if(e.key==='Escape'&&document.querySelector('.quest-celebration')){document.querySelector('.quest-celebration').remove();return}
