@@ -137,7 +137,7 @@ nav button[aria-current="true"]{color:var(--ink);border-bottom-color:var(--gold)
 .hdb{display:grid;grid-template-columns:repeat(3,1fr);width:100%;text-align:center;padding:12px 4px 6px}
 .hdc{padding:2px 6px;border-left:1px solid var(--line)}.hdc:first-child{border-left:0}
 .hdc svg{width:30px;height:30px;color:var(--gold);display:block;margin:0 auto 2px}
-.hdc .k{font-family:Cinzel,serif;font-size:.75rem;color:var(--mute);letter-spacing:.1em}.hdc .v{font-size:1rem;line-height:1.25}
+.hdc{display:flex;flex-direction:column;align-items:center;gap:3px}.hdc .v{font-size:1rem;line-height:1.25}
 .hdt{display:block;grid-column:1/-1;margin-top:8px;font-size:.82rem;color:var(--mute);font-style:italic}
 .burst{position:fixed;inset:0;z-index:40;pointer-events:none;display:grid;place-items:center;overflow:hidden}
 .bglow{position:absolute;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,#fff6d0 0,#f0c25a 28%,rgba(240,194,90,0) 70%);animation:bg 1.3s ease-out forwards}@keyframes bg{from{transform:scale(.1);opacity:1}to{transform:scale(4.5);opacity:0}}
@@ -397,6 +397,8 @@ body[data-seasonal="on"] .season-landscape{display:block}
 /* iPhone / installed PWA touch and safe-area refinements */
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
 body{overscroll-behavior-y:contain;-webkit-tap-highlight-color:transparent}
+/* Containment on the root scrollport preserves elastic scrolling without a browser reload. */
+html.wayward-quest-list{overscroll-behavior-y:contain}
 button,summary,label,[role="button"]{touch-action:manipulation}
 input,select,textarea{max-width:100%;border-radius:3px}
 .mapw{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
@@ -465,17 +467,19 @@ input,select,textarea{max-width:100%;border-radius:3px}
 .gallery-viewport{position:relative;flex:1;min-height:0;width:100%;max-width:900px;overflow:hidden;touch-action:pan-y}
 .gallery-track{position:relative;width:100%;height:100%;will-change:transform}
 .gallery-frame{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+/* Hide the unused photo frame rather than displaying fallback text over the current image. */
+.gallery-frame img:not([src]),.gallery-frame img[src=""]{visibility:hidden}
 .gallery-frame img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-select:none}
 .gallery-controls{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:900px;color:#c8b68d;font-size:.78rem;padding-top:10px}
 .gallery-controls button{background:#242b30;color:#e8d5a9;border:1px solid #766346;border-radius:50%;width:42px;height:42px;font-size:1.7rem;line-height:1}
 .gallery-controls button:disabled{opacity:.25}
-#wayward-pull-refresh{position:fixed;z-index:9000;top:calc(env(safe-area-inset-top,0px) + 4px);left:50%;transform:translate(-50%,calc(-110px + var(--pull,0px)));opacity:0;pointer-events:none;display:flex;align-items:center;gap:8px;border:1px solid var(--gold);border-radius:999px;padding:9px 14px;background:var(--bg);color:var(--gold);box-shadow:0 8px 22px #0006;font-size:.77rem;font-weight:700;transition:transform .18s ease-out,opacity .18s ease-out}
+#wayward-pull-refresh{position:fixed;z-index:9000;top:calc(env(safe-area-inset-top,0px) + 6px);left:50%;transform:translate3d(-50%,calc(-48px + var(--pull,0px)),0);opacity:0;pointer-events:none;display:flex;align-items:center;gap:8px;white-space:nowrap;border:1px solid var(--gold);border-radius:999px;padding:8px 13px;background:var(--bg);color:var(--gold);box-shadow:0 6px 18px #0005;font-size:.77rem;font-weight:700;transition:transform .22s ease-out,opacity .18s ease-out}
 #wayward-pull-refresh.visible{opacity:1}
-#wayward-pull-refresh svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s}
-#wayward-pull-refresh.ready svg{transform:rotate(90deg)}
+#wayward-pull-refresh.dragging{transition:none}
+#wayward-pull-refresh svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transform:rotate(var(--turn,0deg))}
 #wayward-pull-refresh.loading svg{animation:wayward-refresh-spin .85s linear infinite}
 @keyframes wayward-refresh-spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){#wayward-pull-refresh.loading svg{animation:none}}
+@media(prefers-reduced-motion:reduce){#wayward-pull-refresh{transition:none}#wayward-pull-refresh.loading svg{animation:none}}
 </style>
 </head>
 <body>
@@ -855,6 +859,7 @@ async function readSkies(auto){
  if(!auto)try{localStorage.removeItem('wl-nosky')}catch(e){}
  if(V.busy)return;
  V.busy=true;render();
+ let success=false;
  try{
   // Open-Meteo provides live conditions directly; no Claude runtime or API key is needed.
   const url='https://api.open-meteo.com/v1/forecast?latitude=51.5925&longitude=-3.779&current=temperature_2m,wind_speed_10m,weather_code&temperature_unit=celsius&wind_speed_unit=mph&timezone=Europe%2FLondon';
@@ -875,15 +880,17 @@ async function readSkies(auto){
   const asOf=observed.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'});
   SKY={...(SKY||{}),t:Date.now(),w:{cond,temp:Number(c.temperature_2m),wind:Number(c.wind_speed_10m),desc,asOf},tide:null};
   try{localStorage.setItem('wl-sky',JSON.stringify(SKY))}catch(e){}
-  skyEvent();
+  skyEvent();success=true;
  }catch(e){if(!auto)toast('The skies stay veiled','Live weather could not be reached. Check your connection and try again.')}
  V.busy=false;render();
  if(!auto)readTides(false);
+ return success;
 }
 // Open Waters predictions are independently refreshed so a tide API failure never affects weather.
 async function readTides(auto){
  if(tideBusy)return;
  tideBusy=true;tideError='';render();
+ let success=false;
  try{
   // Use the nearby Mumbles reference station rather than suggesting exact Aberavon readings.
   const url='https://api.openwaters.io/tides/extremes?latitude=51.5700&longitude=-3.9755&units=meters';
@@ -901,8 +908,10 @@ async function readTides(auto){
   if(!events.length)throw new Error('No upcoming high or low tides');
   TIDE={t:now,station:'Mumbles',datum:String(data.datum||'chart datum'),events,attribution:String(data.station.attribution||'TICON-4 tide harmonics via Open Waters')};
   try{localStorage.setItem('wl-tides',JSON.stringify(TIDE))}catch(e){}
+  success=true;
  }catch(e){tideError=e&&e.message?e.message:'Unable to retrieve tides';if(!auto)toast('Tides remain veiled',tideError+'. Check official tide tables.')}
  tideBusy=false;render();
+ return success;
 }
 
 const DUR={Easy:60,Moderate:120,Hard:240};
@@ -1247,17 +1256,17 @@ function heralds(){
  const nextDawn=n<sn.rise?sn.rise:sunInfo(1).rise;
  const sv=night?'Dawn at '+tm(nextDawn):'Dusk at '+tm(sn.set);
  const wc=W?(W.cond==='clear'&&night?'moon':W.cond):'';
- const wv=W?(W.cond==='clear'&&night?'Starlit sky':WXN[W.cond]):'Unread';
- const nextT=T?T.events.find(e=>e.time>n):null;const ts=nextT?(nextT.type==='high'?'rising':'falling'):'';const tv=tideBusy?'Reading…':T?(nextT?(nextT.type==='high'?'Rising':'Falling'):'Read anew'):'Unread';
+ const wv=W?(W.cond==='clear'&&night?'Starlit sky':WXN[W.cond]):'Weather unread';
+ const nextT=T?T.events.find(e=>e.time>n):null;const ts=nextT?(nextT.type==='high'?'rising':'falling'):'';const tv=tideBusy?'Reading tides…':T?(nextT?(nextT.type==='high'?'Rising tide':'Falling tide'):'Refresh tides'):'Tides unread';
  const wsvg=`<svg viewBox='0 0 24 24' class='ic' style='opacity:${W?1:.45}'>${WXI[wc]||WXI.cloud}</svg>`;
  const ti=`<svg viewBox='0 0 24 24' class='ic' style='opacity:${T?1:.45}'><path d='M3 14c3-3 6 3 9 0s6 3 9 0M3 18c3-3 6 3 9 0s6 3 9 0'/>${ts==='rising'?`<path d='M12 3v7M9 6l3-3 3 3'/>`:ts==='falling'?`<path d='M12 3v7M9 7l3 3 3-3'/>`:''}</svg>`;
- const cell=(a,ic,v)=>`<div class='hdc'>${ic}<div class='k'>${a}</div><div class='v'>${v}</div></div>`;
+ const cell=(ic,v)=>`<div class='hdc'>${ic}<div class='v'>${v}</div></div>`;
  let p='';
  if(V.skyo){
   const left=n<sn.rise?'The land still sleeps.':n<sn.set?dur(sn.set-n)+' remain before dusk.':'Dawn returns with the morning.';
   p=`<div class='hdp'><p><b class='ci'>Sun</b><br>The sun rises at ${tm(sn.rise)} and sets at ${tm(sn.set)}. ${left}</p><p><b class='ci'>Sky</b><br>${W?WXL[W.cond]+'. '+cap(tempW(W.temp))+' and '+windW(W.wind)+'.':'The skies are unread. Consult the heavens to learn what the day holds.'}</p><p><b class='ci'>Sea</b><br>${T?T.events.filter(e=>e.time>n).slice(0,2).map(e=>(e.type==='high'?'High':'Low')+' water at '+tm(new Date(e.time))+' ('+e.level.toFixed(1)+' m)').join(', then '):tideBusy?'Consulting the tides…':tideError?'Tide lookup failed: '+esc(tideError):'The tides are unread.'} <span class='tip'>Confirm with the official tide tables before any crossing.</span></p><p class='tip'>${k?'Last read '+Math.round((n-k.t)/6e4)+' minutes ago.':''}</p><button class='go' data-sky='1' ${V.busy?'disabled':''}>${V.busy?'Reading the heavens...':'Consult the heavens'}</button></div>`;
  }
- return `<div class='hd'><button class='hdb' data-skyt='1' aria-expanded='${!!V.skyo}'>${cell('Sun',sunIcon(),sv)}${cell('Sky',wsvg,wv)}${cell('Sea',ti,tv)}<span class='hdt'>${V.busy?'Updating weather...':V.skyo?'Hide weather details':'Show weather details'}</span></button>${p}</div>`;
+ return `<div class='hd'><button class='hdb' data-skyt='1' aria-expanded='${!!V.skyo}'>${cell(sunIcon(),sv)}${cell(wsvg,wv)}${cell(ti,tv)}<span class='hdt'>${V.busy?'Updating weather...':V.skyo?'Hide weather details':'Show weather details'}</span></button>${p}</div>`;
 }
 function rumours(){
  const rs=Q.filter(q=>q.rum),op=rs.filter(vis),hid=rs.filter(q=>!vis(q));
@@ -1692,6 +1701,7 @@ function skills(){
 document.addEventListener('toggle',e=>{if(e.target.matches?.('.journal-entry')){const entries=[...document.querySelectorAll('.journal-entry')];const i=entries.indexOf(e.target);const row=e.target.querySelector('summary');if(i>=0){const all=[...Q.filter(q=>S.done[q.id]).map(q=>({...S.done[q.id]})),...S.rlog].sort((a,b)=>b.t-a.t);if(e.target.open&&all[i])V.journalExpanded=String(all[i].t)+'-'+i;else if(!e.target.open)V.journalExpanded=null;}}},true);
 function render(){
   if(V.tab==='rumours')V.tab='quests';
+  document.documentElement.classList.toggle('wayward-quest-list',V.tab==='quests'&&!V.open&&!V.set);
   const app=document.getElementById("app");
   const existingScroller=V.tab==='map'?app.querySelector('.mapw'):null;
   const existingOffset=existingScroller?existingScroller.scrollLeft:null;
@@ -1922,7 +1932,7 @@ async function openChronicleGallery(clicked){
  layer.className='photo-lightbox gallery-lightbox';
  layer.setAttribute('role','dialog');layer.setAttribute('aria-modal','true');
  layer.setAttribute('aria-label','Chronicle photograph gallery');
- layer.innerHTML=`<div class="gallery-toolbar"><span class="gallery-count" aria-live="polite"></span><button type="button" data-gallery-close aria-label="Close gallery">Close ✕</button></div><div class="gallery-viewport"><div class="gallery-track"><div class="gallery-frame"><img alt="Chronicle memory"></div><div class="gallery-frame"><img alt="Next Chronicle memory"></div></div></div><div class="gallery-controls"><button type="button" data-gallery-prev aria-label="Previous photograph">‹</button><span>Swipe to browse memories</span><button type="button" data-gallery-next aria-label="Next photograph">›</button></div>`;
+ layer.innerHTML=`<div class="gallery-toolbar"><span class="gallery-count" aria-live="polite"></span><button type="button" data-gallery-close aria-label="Close gallery">Close ✕</button></div><div class="gallery-viewport"><div class="gallery-track"><div class="gallery-frame"><img alt="Chronicle memory"></div><div class="gallery-frame" aria-hidden="true"><img alt=""></div></div></div><div class="gallery-controls"><button type="button" data-gallery-prev aria-label="Previous photograph">‹</button><span>Swipe to browse memories</span><button type="button" data-gallery-next aria-label="Next photograph">›</button></div>`;
  document.body.appendChild(layer);
  gallery={layer,keys,index,urls:new Map(),busy:false,touch:null};
  const preload=async i=>{
@@ -2016,55 +2026,125 @@ async function slideChronicleGallery(direction){
   },window.matchMedia('(prefers-reduced-motion:reduce)').matches?0:280);
  }));
 }
-// Pull to refresh on the Quests list, without disrupting vertical scroll or
-// opening quest details. Native refresh is suppressed only during this gesture.
-let pullRefresh=null,pullBusy=false;
+// Native scrolling remains in charge for the entire gesture, including iOS
+// rubber-band overscroll. Observe the finger only; never cancel touch scrolling.
+let pullRefresh=null,pullBusy=false,pullClickGuard=0;
+const PULL_TOP=2,PULL_TRIGGER=72;
+const pullScrollY=()=>window.scrollY ?? document.scrollingElement?.scrollTop ?? 0;
+function canPullRefresh(){
+ return V.tab==='quests'&&!V.open&&!V.set&&!welcomeShown&&!gallery&&
+  !sealingQuests.size&&!document.querySelector('#daily-intro-layer,.quest-celebration,.photo-lightbox');
+}
 function pullIndicator(){
  let el=document.getElementById('wayward-pull-refresh');
- if(!el){el=document.createElement('div');el.id='wayward-pull-refresh';el.setAttribute('aria-live','polite');el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 12-2L20 12M4 12l2.4 5a7 7 0 0 0 12-2"/></svg><span>Pull to refresh</span>';document.body.appendChild(el)}
+ if(!el){el=document.createElement('div');el.id='wayward-pull-refresh';el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 12-2L20 12M4 12l2.4 5a7 7 0 0 0 12-2"/></svg><span>Pull to refresh</span>';document.body.appendChild(el)}
  return el;
 }
 function resetPullIndicator(){
  const el=document.getElementById('wayward-pull-refresh');
- if(el&&!pullBusy){el.classList.remove('visible','ready','loading');el.style.setProperty('--pull','0px')}
+ if(el&&!pullBusy){el.classList.remove('dragging','visible','ready','loading');el.style.setProperty('--pull','0px');el.style.setProperty('--turn','0deg')}
+}
+function updatePullGesture(p,x,y,scroll){
+ const dx=x-p.x,dy=y-p.y;
+ if(!p.axis&&Math.max(Math.abs(dx),Math.abs(dy))>7)
+  p.axis=Math.abs(dy)>Math.abs(dx)*1.15?'vertical':'other';
+ if(p.axis==='vertical'){
+  if(scroll>PULL_TOP){p.anchor=null;p.distance=0}
+  else{
+   // The finger can begin anywhere in the list. Start measuring only after
+   // native scrolling has actually reached the top, not from the initial touch.
+   if(p.anchor===null){
+    const remaining=Math.max(0,p.scroll);
+    p.anchor=Math.min(y,p.lastY+remaining);
+   }
+   const finger=Math.max(0,y-p.anchor);
+   // Safari may expose negative scrollY while bouncing. Some browsers clamp
+   // it to zero, so the finger distance is the primary measurement.
+   const bounce=Math.min(Math.max(0,dy),Math.max(0,-scroll-p.initialBounce)*1.6);
+   p.distance=Math.max(finger,bounce);
+   if(y<p.anchor){p.anchor=y;p.distance=0}
+  }
+ }
+ p.lastX=x;p.lastY=y;p.scroll=scroll;
+}
+function drawPullGesture(p){
+ if(p.axis!=='vertical'||p.distance<8){resetPullIndicator();return}
+ const el=pullIndicator(),ready=p.distance>=PULL_TRIGGER;
+ // Translate from just above the safe area into the page, following the drag.
+ const travel=Math.min(80, p.distance*.78);
+ el.classList.add('dragging','visible');
+ el.classList.toggle('ready',ready);
+ el.style.setProperty('--pull',travel+'px');
+ el.style.setProperty('--turn',Math.min(360,p.distance/PULL_TRIGGER*270)+'deg');
+ const label=ready?'Release to refresh':'Pull to refresh';
+ if(el.querySelector('span').textContent!==label)el.querySelector('span').textContent=label;
 }
 document.addEventListener('touchstart',e=>{
  pullRefresh=null;
- if(pullBusy||V.tab!=='quests'||V.open||V.set||e.touches.length!==1||window.scrollY>4)return;
- if(e.target.closest('input,textarea,select,button,a,.dw,.photo-lightbox,.daily-intro-layer,[contenteditable]'))return;
- const t=e.touches[0];pullRefresh={x:t.clientX,y:t.clientY,dy:0,axis:null};
+ pullClickGuard=0;
+ resetPullIndicator();
+ if(pullBusy||!canPullRefresh()||e.touches.length!==1)return;
+ const target=e.target;
+ // Quest cards and ordinary buttons are valid starting surfaces. Keep native
+ // form controls, nested scroll areas and fixed navigation independent.
+ if(!target.closest?.('main')||target.closest('input,textarea,select,[contenteditable],.dw.open,nav,.mapw'))return;
+ for(let node=target;node&&node!==document.body;node=node.parentElement){
+  if(node.scrollHeight>node.clientHeight+2&&/auto|scroll/.test(getComputedStyle(node).overflowY))return;
+ }
+ const t=e.touches[0],scroll=pullScrollY();
+ pullRefresh={id:t.identifier,x:t.clientX,y:t.clientY,lastX:t.clientX,lastY:t.clientY,
+  scroll,anchor:scroll<=PULL_TOP?t.clientY:null,initialBounce:Math.max(0,-scroll),distance:0,axis:null};
 },{passive:true});
 document.addEventListener('touchmove',e=>{
- const p=pullRefresh;if(!p||e.touches.length!==1||pullBusy)return;
- const t=e.touches[0],dx=t.clientX-p.x,dy=t.clientY-p.y;
- if(!p.axis&&Math.max(Math.abs(dx),Math.abs(dy))>9)p.axis=dy>0&&Math.abs(dy)>Math.abs(dx)*1.3?'down':'other';
- if(p.axis!=='down'||window.scrollY>4)return;
- if(e.cancelable)e.preventDefault();
- p.dy=Math.max(0,dy);
- const el=pullIndicator(),distance=Math.min(100,p.dy*.55);
- el.classList.add('visible');el.classList.toggle('ready',p.dy>=95);
- el.style.setProperty('--pull',distance+'px');
- el.querySelector('span').textContent=p.dy>=95?'Release to refresh':'Pull to refresh';
-},{passive:false});
-document.addEventListener('touchend',async ()=>{
- const p=pullRefresh;pullRefresh=null;
- if(!p||p.axis!=='down'){resetPullIndicator();return}
- if(p.dy<95){resetPullIndicator();return}
+ const p=pullRefresh;
+ if(!p)return;
+ if(e.touches.length!==1||!canPullRefresh()){pullRefresh=null;resetPullIndicator();return}
+ const t=e.touches[0];if(t.identifier!==p.id)return;
+ updatePullGesture(p,t.clientX,t.clientY,pullScrollY());drawPullGesture(p);
+},{passive:true});
+// Native scrolling may update scrollY after touchmove, or between two moves.
+// Following the scroll event lets a continuous swipe reach the boundary smoothly.
+window.addEventListener('scroll',()=>{
+ const p=pullRefresh;if(!p||p.axis!=='vertical')return;
+ if(!canPullRefresh()){pullRefresh=null;resetPullIndicator();return}
+ updatePullGesture(p,p.lastX,p.lastY,pullScrollY());drawPullGesture(p);
+},{passive:true});
+async function runPullRefresh(){
+ if(pullBusy)return;
  pullBusy=true;
- const el=pullIndicator();el.classList.add('loading','visible');el.classList.remove('ready');
- el.style.setProperty('--pull','64px');el.querySelector('span').textContent='Refreshing…';
+ const el=pullIndicator();
+ el.classList.remove('dragging','ready');el.classList.add('loading','visible');
+ el.style.setProperty('--pull','66px');el.querySelector('span').textContent='Refreshing…';
+ let label='Could not refresh';
  try{
-  // Both functions already handle network failures and retain cached data.
-  await readSkies(true);
-  await readTides(false);
-  if(V.tab==='quests'&&!V.open)render();
+  // Existing in-app fetches update the weather, tides and eligible quests.
+  // This does not reload the page or touch any saved photos or progress.
+  const results=await Promise.allSettled([readSkies(true),readTides(true)]);
+  const values=results.map(r=>r.status==='fulfilled'?r.value:false);
+  label=values.every(v=>v===true)?'Up to date':
+   values.some(v=>v===true)?'Partly refreshed':
+   values.some(v=>v===undefined)?'Already updating':'Could not refresh';
  }finally{
-  el.querySelector('span').textContent='Up to date';
-  el.classList.remove('loading');
+  el.querySelector('span').textContent=label;el.classList.remove('loading');
   setTimeout(()=>{pullBusy=false;resetPullIndicator()},650);
  }
+}
+document.addEventListener('touchend',e=>{
+ const p=pullRefresh;pullRefresh=null;
+ if(!p)return;
+ const t=Array.from(e.changedTouches).find(t=>t.identifier===p.id);
+ if(t&&canPullRefresh())updatePullGesture(p,t.clientX,t.clientY,pullScrollY());
+ else{resetPullIndicator();return}
+ if(p.axis==='vertical'&&p.distance>18)pullClickGuard=Date.now()+350;
+ if(p.axis==='vertical'&&p.distance>=PULL_TRIGGER&&pullScrollY()<=PULL_TOP)runPullRefresh();
+ else resetPullIndicator();
 },{passive:true});
 document.addEventListener('touchcancel',()=>{pullRefresh=null;resetPullIndicator()},{passive:true});
+// Only suppress a synthetic click from the same completed pull, never a new tap.
+document.addEventListener('click',e=>{
+ if(pullClickGuard>Date.now()&&e.detail>0){e.preventDefault();e.stopImmediatePropagation()}
+},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pullRefresh=null;resetPullIndicator()}});
 
 // Mobile quest detail: follow the finger during a right swipe, then glide
 // away on success or spring back when the gesture is cancelled.
