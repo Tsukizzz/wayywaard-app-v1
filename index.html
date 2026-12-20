@@ -1886,6 +1886,28 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener('input',e=>{if(e.target.id==='quest-search'){V.qSearch=e.target.value;const pos=e.target.selectionStart;render();const el=document.getElementById('quest-search');if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(err){}}}});
 document.addEventListener('change',async e=>{const el=e.target;if(el.id==='destination-hub'){if(sealingQuests.size)return;if(DEST_HUBS[el.value]){S.destHub=el.value;for(const type of Object.keys(DEST_TYPES)){delete S.destDraws[type];const q=Q.find(x=>x.destType===type);if(q)regen(q)}save();render()}return}if(el.matches('[data-qfilter]')){V[el.dataset.qfilter]=el.value;render();return}if(el.id==='full-backup-input'){const file=el.files?.[0];if(!file)return;el.value='';try{const backup=await restoreAllBackup(file);const count=Object.keys(backup.parsed.S.done||{}).length+(backup.parsed.S.rlog||[]).length;if(!confirm('Restore '+count+' recorded deeds and '+backup.images.length+' photographs? This replaces all current progress and Chronicle photos. Export your current backup first.'))return;await applyAllBackup(backup);toast('Complete backup restored','Your progress and photographs have been restored.')}catch(err){toast('Restore failed',err.message)}return} if(el.matches('[data-photo-input]')){if(sealingQuests.size){toast('Quest is being sealed','Please wait for location verification to finish.');el.value='';return}const file=el.files&&el.files[0];if(!file)return;const key=el.dataset.photoInput;try{const blob=await compressPhoto(file);if(key==='draft'){resetPhotoDraft();photoDraft=blob;photoDraftURL=URL.createObjectURL(blob);showPhotoDraft()}else{await photoOp('put',key,blob);toast('Memory saved','Photograph attached to the Chronicle.');render()}}catch(err){toast('Photo could not be saved',err.message)}el.value='';return}if(el.id==='photo-backup-input'){const file=el.files&&el.files[0];if(!file)return;try{const count=await restorePhotoBackup(file);toast('Photographs restored',count+' memories imported.');render()}catch(err){toast('Photo restore failed',err.message)}el.value=''}});
+// iPhone convenience: swipe right to return from a quest to its list.
+// Only the quest detail overlay is eligible; vertical scrolling, controls,
+// and horizontal sliders are left alone.
+let questSwipe=null;
+document.addEventListener('touchstart',e=>{
+ questSwipe=null;
+ if(V.tab!=='quests'||!V.open||e.touches.length!==1||V.set)return;
+ const panel=e.target.closest('.dw.open');
+ if(!panel||!window.matchMedia('(max-width:760px)').matches)return;
+ if(e.target.closest('input,textarea,select,button,a,[contenteditable],.photo-lightbox'))return;
+ const t=e.touches[0];
+ questSwipe={x:t.clientX,y:t.clientY,at:Date.now(),panel};
+},{passive:true});
+document.addEventListener('touchend',e=>{
+ const start=questSwipe;questSwipe=null;
+ if(!start||e.changedTouches.length!==1||!start.panel.isConnected||!V.open)return;
+ const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
+ if(dx>85&&Math.abs(dy)<Math.max(45,dx*.55)&&Date.now()-start.at<1200){
+  V.open=false;render();
+ }
+},{passive:true});
+document.addEventListener('touchcancel',()=>{questSwipe=null},{passive:true});
 document.addEventListener('click',e=>{if(e.target.classList?.contains('quest-celebration'))e.target.remove()});
 // Keep moment-sensitive availability current while avoiding disruption to typing or quest completion.
 setInterval(()=>{if(V.tab==='quests'&&!V.open&&!document.activeElement?.matches('input,textarea,select')&&!sealingQuests.size)render()},60000);
