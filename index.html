@@ -457,6 +457,25 @@ input,select,textarea{max-width:100%;border-radius:3px}
 .daily-moment-alert{color:var(--gold);font-size:.72rem;line-height:1.35;font-weight:600;text-align:right;margin-left:auto}
 @media(max-width:450px){.daily-moment-alert{font-size:.68rem;max-width:140px}.daily-rituals{column-gap:8px}}
 @media(prefers-reduced-motion:reduce){.q.q-moment{transition:none}}
+
+/* Touch-friendly Chronicle gallery with a real sliding photograph transition. */
+.gallery-lightbox{z-index:10030;touch-action:pan-y;gap:0;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px))}
+.gallery-toolbar{width:100%;max-width:900px;display:flex;align-items:center;justify-content:space-between;color:#e8d5a9;font-family:Cinzel,serif;font-size:.85rem;padding-bottom:12px}
+.gallery-toolbar button{border-color:#8c774e;background:#1c2025;border-radius:6px}
+.gallery-viewport{position:relative;flex:1;min-height:0;width:100%;max-width:900px;overflow:hidden;touch-action:pan-y}
+.gallery-track{position:relative;width:100%;height:100%;will-change:transform}
+.gallery-frame{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.gallery-frame img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-select:none}
+.gallery-controls{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:900px;color:#c8b68d;font-size:.78rem;padding-top:10px}
+.gallery-controls button{background:#242b30;color:#e8d5a9;border:1px solid #766346;border-radius:50%;width:42px;height:42px;font-size:1.7rem;line-height:1}
+.gallery-controls button:disabled{opacity:.25}
+#wayward-pull-refresh{position:fixed;z-index:9000;top:calc(env(safe-area-inset-top,0px) + 4px);left:50%;transform:translate(-50%,calc(-110px + var(--pull,0px)));opacity:0;pointer-events:none;display:flex;align-items:center;gap:8px;border:1px solid var(--gold);border-radius:999px;padding:9px 14px;background:var(--bg);color:var(--gold);box-shadow:0 8px 22px #0006;font-size:.77rem;font-weight:700;transition:transform .18s ease-out,opacity .18s ease-out}
+#wayward-pull-refresh.visible{opacity:1}
+#wayward-pull-refresh svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s}
+#wayward-pull-refresh.ready svg{transform:rotate(90deg)}
+#wayward-pull-refresh.loading svg{animation:wayward-refresh-spin .85s linear infinite}
+@keyframes wayward-refresh-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#wayward-pull-refresh.loading svg{animation:none}}
 </style>
 </head>
 <body>
@@ -1781,7 +1800,7 @@ document.addEventListener("click",async e=>{
 
   if(el=g('[data-celebration-close]')){document.querySelector('.quest-celebration')?.remove();return}
   if(el=g('[data-memory-open]')){const i=Number(el.dataset.memoryOpen),entries=document.querySelectorAll('.journal-entry'),target=entries[i];if(target){target.open=true;target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});target.querySelector('summary')?.focus()}return}
-  if(el=g('[data-photo-view]')){const img=el;const layer=document.createElement('div');layer.className='photo-lightbox';layer.innerHTML='<button type="button" aria-label="Close photograph">Close ✕</button>';const large=document.createElement('img');large.src=img.src;large.alt=img.alt;layer.appendChild(large);layer.addEventListener('click',()=>layer.remove());document.body.appendChild(layer);return}
+  if(el=g('[data-photo-view]')){openChronicleGallery(el);return}
   if(el=g('[data-photo-delete]')){if(!confirm('Remove this photograph from the Chronicle?'))return;try{await photoOp('delete',el.dataset.photoDelete);toast('Photograph removed','The quest record remains unchanged.');render()}catch(err){toast('Could not remove photo',err.message)}return}
   if(el=g('[data-photo-cancel]')){resetPhotoDraft();showPhotoDraft();return}
   if(el=g('[data-full-export]')){el.disabled=true;try{const count=await exportAllBackup();toast('Complete backup downloaded','Progress and '+count+' photographs included.')}catch(err){toast('Backup failed',err.message)}finally{el.disabled=false}return}
@@ -1886,6 +1905,167 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener('input',e=>{if(e.target.id==='quest-search'){V.qSearch=e.target.value;const pos=e.target.selectionStart;render();const el=document.getElementById('quest-search');if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(err){}}}});
 document.addEventListener('change',async e=>{const el=e.target;if(el.id==='destination-hub'){if(sealingQuests.size)return;if(DEST_HUBS[el.value]){S.destHub=el.value;for(const type of Object.keys(DEST_TYPES)){delete S.destDraws[type];const q=Q.find(x=>x.destType===type);if(q)regen(q)}save();render()}return}if(el.matches('[data-qfilter]')){V[el.dataset.qfilter]=el.value;render();return}if(el.id==='full-backup-input'){const file=el.files?.[0];if(!file)return;el.value='';try{const backup=await restoreAllBackup(file);const count=Object.keys(backup.parsed.S.done||{}).length+(backup.parsed.S.rlog||[]).length;if(!confirm('Restore '+count+' recorded deeds and '+backup.images.length+' photographs? This replaces all current progress and Chronicle photos. Export your current backup first.'))return;await applyAllBackup(backup);toast('Complete backup restored','Your progress and photographs have been restored.')}catch(err){toast('Restore failed',err.message)}return} if(el.matches('[data-photo-input]')){if(sealingQuests.size){toast('Quest is being sealed','Please wait for location verification to finish.');el.value='';return}const file=el.files&&el.files[0];if(!file)return;const key=el.dataset.photoInput;try{const blob=await compressPhoto(file);if(key==='draft'){resetPhotoDraft();photoDraft=blob;photoDraftURL=URL.createObjectURL(blob);showPhotoDraft()}else{await photoOp('put',key,blob);toast('Memory saved','Photograph attached to the Chronicle.');render()}}catch(err){toast('Photo could not be saved',err.message)}el.value='';return}if(el.id==='photo-backup-input'){const file=el.files&&el.files[0];if(!file)return;try{const count=await restorePhotoBackup(file);toast('Photographs restored',count+' memories imported.');render()}catch(err){toast('Photo restore failed',err.message)}el.value=''}});
+
+// Chronicle photo gallery: navigate saved photographs with a finger-following slide.
+// Only stored photos are included; object URLs are released when the gallery closes.
+let gallery=null;
+async function openChronicleGallery(clicked){
+ if(gallery)return;
+ const key=clicked.closest('[data-photo-display]')?.dataset.photoDisplay;
+ const entries=chronicleEntries();
+ const order=[...new Set(entries.map(e=>photoKey(e.id||'',e.id&&Q.find(q=>q.id===e.id&&q.rep)?e.t:null)))];
+ const available=new Set(await photoOp('all'));
+ const keys=order.filter(k=>available.has(k));
+ if(!keys.length)return;
+ const index=Math.max(0,keys.indexOf(key));
+ const layer=document.createElement('div');
+ layer.className='photo-lightbox gallery-lightbox';
+ layer.setAttribute('role','dialog');layer.setAttribute('aria-modal','true');
+ layer.setAttribute('aria-label','Chronicle photograph gallery');
+ layer.innerHTML=`<div class="gallery-toolbar"><span class="gallery-count" aria-live="polite"></span><button type="button" data-gallery-close aria-label="Close gallery">Close ✕</button></div><div class="gallery-viewport"><div class="gallery-track"><div class="gallery-frame"><img alt="Chronicle memory"></div><div class="gallery-frame"><img alt="Next Chronicle memory"></div></div></div><div class="gallery-controls"><button type="button" data-gallery-prev aria-label="Previous photograph">‹</button><span>Swipe to browse memories</span><button type="button" data-gallery-next aria-label="Next photograph">›</button></div>`;
+ document.body.appendChild(layer);
+ gallery={layer,keys,index,urls:new Map(),busy:false,touch:null};
+ const preload=async i=>{
+  if(i<0||i>=keys.length||gallery?.layer!==layer)return null;
+  if(gallery.urls.has(i))return gallery.urls.get(i);
+  const blob=await photoOp('get',keys[i]);
+  if(!blob||gallery?.layer!==layer)return null;
+  const url=URL.createObjectURL(blob);gallery.urls.set(i,url);return url;
+ };
+ gallery.preload=preload;
+ const img=layer.querySelector('.gallery-frame img');
+ img.src=await preload(index)||clicked.src;
+ layer.querySelector('.gallery-count').textContent=`${index+1} / ${keys.length}`;
+ layer.querySelector('[data-gallery-prev]').disabled=index===0;
+ layer.querySelector('[data-gallery-next]').disabled=index===keys.length-1;
+ preload(index-1);preload(index+1);
+ layer.querySelector('[data-gallery-close]').addEventListener('click',closeChronicleGallery);
+ layer.querySelector('[data-gallery-prev]').addEventListener('click',()=>slideChronicleGallery(-1));
+ layer.querySelector('[data-gallery-next]').addEventListener('click',()=>slideChronicleGallery(1));
+ layer.addEventListener('click',e=>{if(e.target===layer)closeChronicleGallery()});
+ layer.querySelector('.gallery-viewport').addEventListener('touchstart',e=>{
+  if(e.touches.length!==1||gallery?.busy)return;
+  const t=e.touches[0];gallery.touch={x:t.clientX,y:t.clientY,dx:0,axis:null};
+ },{passive:true});
+ layer.querySelector('.gallery-viewport').addEventListener('touchmove',e=>{
+  const g=gallery,st=g?.touch;if(!st||e.touches.length!==1||g.busy)return;
+  const t=e.touches[0],dx=t.clientX-st.x,dy=t.clientY-st.y;
+  if(!st.axis&&Math.max(Math.abs(dx),Math.abs(dy))>9)st.axis=Math.abs(dx)>Math.abs(dy)*1.2?'horizontal':'vertical';
+  if(st.axis!=='horizontal')return;
+  if(e.cancelable)e.preventDefault();
+  st.dx=dx;
+  const edge=(dx>0&&g.index===0)||(dx<0&&g.index===g.keys.length-1);
+  g.layer.querySelector('.gallery-track').style.transform=`translate3d(${edge?dx*.22:dx}px,0,0)`;
+ },{passive:false});
+ layer.querySelector('.gallery-viewport').addEventListener('touchend',e=>{
+  const g=gallery,st=g?.touch;if(!st||g.busy)return;
+  g.touch=null;
+  if(st.axis==='horizontal'&&Math.abs(st.dx)>65){
+   slideChronicleGallery(st.dx<0?1:-1);
+  }else{
+   const track=g.layer.querySelector('.gallery-track');
+   track.style.transition='transform 190ms ease-out';track.style.transform='translate3d(0,0,0)';
+   setTimeout(()=>{if(track.isConnected)track.style.transition=''},200);
+  }
+ },{passive:true});
+ layer.querySelector('.gallery-viewport').addEventListener('touchcancel',()=>{
+  const g=gallery;if(!g)return;g.touch=null;
+  const track=g.layer.querySelector('.gallery-track');track.style.transition='transform 180ms ease-out';track.style.transform='translate3d(0,0,0)';
+ },{passive:true});
+}
+function closeChronicleGallery(){
+ if(!gallery)return;
+ gallery.layer.remove();
+ for(const url of gallery.urls.values())URL.revokeObjectURL(url);
+ gallery=null;
+}
+async function slideChronicleGallery(direction){
+ const g=gallery;if(!g||g.busy)return;
+ const next=g.index+direction,track=g.layer.querySelector('.gallery-track');
+ if(next<0||next>=g.keys.length){
+  track.style.transition='transform 180ms ease-out';track.style.transform='translate3d(0,0,0)';
+  setTimeout(()=>{if(track.isConnected)track.style.transition=''},200);return;
+ }
+ g.busy=true;
+ const url=await g.preload(next);
+ if(gallery!==g){return}
+ if(!url){g.busy=false;return}
+ const frames=[...track.querySelectorAll('.gallery-frame')];
+ const current=frames[0],incoming=frames[1];
+ incoming.querySelector('img').src=url;
+ const width=g.layer.querySelector('.gallery-viewport').clientWidth;
+ incoming.style.transform=`translate3d(${direction*width}px,0,0)`;
+ track.style.transition='none';
+ track.style.transform='translate3d(0,0,0)';
+ // Wait for the next paint so Safari reliably animates from the start position.
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  if(gallery!==g)return;
+  track.style.transition=window.matchMedia('(prefers-reduced-motion:reduce)').matches?'none':'transform 260ms cubic-bezier(.22,.72,.2,1)';
+  track.style.transform=`translate3d(${-direction*width}px,0,0)`;
+  setTimeout(()=>{
+   if(gallery!==g)return;
+   current.querySelector('img').src=url;
+   incoming.querySelector('img').removeAttribute('src');
+   incoming.style.transform='';
+   track.style.transition='none';track.style.transform='translate3d(0,0,0)';
+   g.index=next;g.busy=false;
+   g.layer.querySelector('.gallery-count').textContent=`${next+1} / ${g.keys.length}`;
+   g.layer.querySelector('[data-gallery-prev]').disabled=next===0;
+   g.layer.querySelector('[data-gallery-next]').disabled=next===g.keys.length-1;
+   g.preload(next+direction);
+  },window.matchMedia('(prefers-reduced-motion:reduce)').matches?0:280);
+ }));
+}
+// Pull to refresh on the Quests list, without disrupting vertical scroll or
+// opening quest details. Native refresh is suppressed only during this gesture.
+let pullRefresh=null,pullBusy=false;
+function pullIndicator(){
+ let el=document.getElementById('wayward-pull-refresh');
+ if(!el){el=document.createElement('div');el.id='wayward-pull-refresh';el.setAttribute('aria-live','polite');el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 12-2L20 12M4 12l2.4 5a7 7 0 0 0 12-2"/></svg><span>Pull to refresh</span>';document.body.appendChild(el)}
+ return el;
+}
+function resetPullIndicator(){
+ const el=document.getElementById('wayward-pull-refresh');
+ if(el&&!pullBusy){el.classList.remove('visible','ready','loading');el.style.setProperty('--pull','0px')}
+}
+document.addEventListener('touchstart',e=>{
+ pullRefresh=null;
+ if(pullBusy||V.tab!=='quests'||V.open||V.set||e.touches.length!==1||window.scrollY>4)return;
+ if(e.target.closest('input,textarea,select,button,a,.dw,.photo-lightbox,.daily-intro-layer,[contenteditable]'))return;
+ const t=e.touches[0];pullRefresh={x:t.clientX,y:t.clientY,dy:0,axis:null};
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+ const p=pullRefresh;if(!p||e.touches.length!==1||pullBusy)return;
+ const t=e.touches[0],dx=t.clientX-p.x,dy=t.clientY-p.y;
+ if(!p.axis&&Math.max(Math.abs(dx),Math.abs(dy))>9)p.axis=dy>0&&Math.abs(dy)>Math.abs(dx)*1.3?'down':'other';
+ if(p.axis!=='down'||window.scrollY>4)return;
+ if(e.cancelable)e.preventDefault();
+ p.dy=Math.max(0,dy);
+ const el=pullIndicator(),distance=Math.min(100,p.dy*.55);
+ el.classList.add('visible');el.classList.toggle('ready',p.dy>=95);
+ el.style.setProperty('--pull',distance+'px');
+ el.querySelector('span').textContent=p.dy>=95?'Release to refresh':'Pull to refresh';
+},{passive:false});
+document.addEventListener('touchend',async ()=>{
+ const p=pullRefresh;pullRefresh=null;
+ if(!p||p.axis!=='down'){resetPullIndicator();return}
+ if(p.dy<95){resetPullIndicator();return}
+ pullBusy=true;
+ const el=pullIndicator();el.classList.add('loading','visible');el.classList.remove('ready');
+ el.style.setProperty('--pull','64px');el.querySelector('span').textContent='Refreshing…';
+ try{
+  // Both functions already handle network failures and retain cached data.
+  await readSkies(true);
+  await readTides(false);
+  if(V.tab==='quests'&&!V.open)render();
+ }finally{
+  el.querySelector('span').textContent='Up to date';
+  el.classList.remove('loading');
+  setTimeout(()=>{pullBusy=false;resetPullIndicator()},650);
+ }
+},{passive:true});
+document.addEventListener('touchcancel',()=>{pullRefresh=null;resetPullIndicator()},{passive:true});
+
 // Mobile quest detail: follow the finger during a right swipe, then glide
 // away on success or spring back when the gesture is cancelled.
 let questSwipe=null, questSwipeClosing=false;
@@ -1951,6 +2131,9 @@ setInterval(()=>{
 },60000);
 
 document.addEventListener("keydown",e=>{
+  if(e.key==='Escape'&&gallery){closeChronicleGallery();return}
+  if(gallery&&e.key==='ArrowLeft'){slideChronicleGallery(-1);return}
+  if(gallery&&e.key==='ArrowRight'){slideChronicleGallery(1);return}
   if(e.key==='Escape'&&document.querySelector('.quest-celebration')){document.querySelector('.quest-celebration').remove();return}
   if(e.key==='Escape'&&V.set){V.set=false;V.wipe=false;render();return}
   if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.m){e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}));return}
