@@ -462,7 +462,7 @@ input,select,textarea{max-width:100%;border-radius:3px}
 
 /* Main-tab swipe motion is clipped only during the animation.
    No extra scroll container or ancestor touch-action on the map. */
-#tab-viewport{position:relative}
+#tab-viewport{position:relative;min-height:var(--tab-scroll-reserve,0px)}
 #tab-viewport.tab-swipe-clipped{overflow-x:clip;overflow-y:clip}
 #tab-viewport.tab-swipe-clipped #app,.tab-swipe-preview{will-change:transform}
 .tab-swipe-preview{position:absolute;top:0;width:100%;pointer-events:none;user-select:none;-webkit-user-select:none;overflow:hidden;contain:layout paint style}
@@ -1640,16 +1640,49 @@ const MAIN_TABS=[["quests","Quests"],["map","Map"],["skills","Skills"],["journal
 function nav(){
   document.getElementById("nav").innerHTML=MAIN_TABS.map(([k,n])=>`<button data-tab="${k}" aria-current="${V.tab===k}">${n}</button>`).join("");
 }
+let tabScrollReserveOwner=null;
+function clearTabScrollReserve(){
+ if(!tabScrollReserveOwner)return;
+ document.getElementById('tab-viewport').style.removeProperty('--tab-scroll-reserve');
+ tabScrollReserveOwner=null;
+}
+function alignSwipedTab(anchorTop){
+ const wrap=document.getElementById('tab-viewport'),root=document.documentElement;
+ const scrollport=document.scrollingElement||root;
+ // Match the screen Y of the first content in the sliding preview. When
+ // the shared header has been scrolled away, keep it above the viewport.
+ const rect=wrap.getBoundingClientRect();
+ const y=window.scrollY??scrollport?.scrollTop??0;
+ const target=Math.max(0,rect.top+y-Math.max(0,anchorTop));
+ // A short destination (e.g. an empty Chronicle) may be too short for the
+ // requested alignment. Add only the missing space below the content.
+ const maxScroll=Math.max(0,(scrollport?.scrollHeight??0)-(scrollport?.clientHeight??window.innerHeight));
+ if(Number.isFinite(maxScroll)&&target>maxScroll&&scrollport){
+  // scrollHeight is at least the viewport height, even when the actual
+  // page is much shorter. Derive the required height from page geometry.
+  const bottom=rect.bottom??(rect.top+rect.height);
+  const trailing=Math.max(0,(wrap.parentElement?.getBoundingClientRect().bottom??bottom)-bottom);
+  const required=(scrollport.clientHeight||window.innerHeight)+target-(rect.top+y)-trailing;
+  wrap.style.setProperty('--tab-scroll-reserve',Math.ceil(Math.max(rect.height,required)+1)+'px');
+  tabScrollReserveOwner=V.tab;
+ }
+ if(Math.abs((window.scrollY??scrollport?.scrollTop??0)-target)<=1)return;
+ // Temporarily override the app-wide smooth-scroll CSS. The change in
+ // document Y is invisible because the incoming content stays in place.
+ const previous=root?.style.scrollBehavior;
+ if(root)root.style.scrollBehavior='auto';
+ try{window.scrollTo({top:target,left:0,behavior:'instant'})}
+ catch(e){window.scrollTo(0,target)}
+ finally{if(root)root.style.scrollBehavior=previous||''}
+}
 function selectMainTab(tab,fromSwipe=false,prepared=null){
   if(!MAIN_TABS.some(([id])=>id===tab))return;
+  const wrap=document.getElementById('tab-viewport');
+  const anchorTop=fromSwipe?Math.max(0,Number.isFinite(prepared?.anchorTop)?prepared.anchorTop:wrap.getBoundingClientRect().top):0;
   if(fromSwipe)V.open=false;
   V.tab=tab;V.reset=false;
   render(prepared);
-  // A fresh swipe opens the tab at the top, not partway down a long list.
-  if(fromSwipe){
-    try{window.scrollTo({top:0,left:0,behavior:'instant'})}
-    catch(e){window.scrollTo(0,0)}
-  }
+  if(fromSwipe)alignSwipedTab(anchorTop);
   if(V.tab==="map")centerMapOnHome();
 }
 // GPS is requested only when the user seals a location-specific quest.
@@ -1824,6 +1857,7 @@ function tabContent(tab){
 function render(prepared=null){
   cancelMainTabSwipe();
   if(V.tab==='rumours')V.tab='quests';
+  if(tabScrollReserveOwner&&tabScrollReserveOwner!==V.tab)clearTabScrollReserve();
   syncSeasonalQuests();
   document.documentElement.classList.toggle('wayward-quest-list',V.tab==='quests'&&!V.open&&!V.set);
   const app=document.getElementById("app");
@@ -2512,7 +2546,9 @@ function paintMainTabSwipe(offset,dest){
  const app=document.getElementById('app'),wrap=document.getElementById('tab-viewport');
  if(!mainTabPainted){
   const rect=wrap.getBoundingClientRect();
-  wrap.style.minHeight=Math.max(wrap.clientHeight,window.innerHeight-Math.max(0,rect.top))+'px';
+  // Include the off-screen portion of a long source page, so the preview
+  // can extend all the way down to the visible bottom even near the end.
+  wrap.style.minHeight=Math.max(wrap.clientHeight,window.innerHeight-rect.top)+'px';
   wrap.classList.add('tab-swipe-clipped');mainTabPainted=true;
  }
  stageMainTab(dest,offset,app.clientWidth||window.innerWidth);
@@ -2534,8 +2570,15 @@ function settleMainTabMotion(dest,dx,velocity=0){
  const finish=()=>{
   mainTabClickGuard=Date.now()+400;
   const prepared=dest&&mainTabPreview?.tab===dest?mainTabPreview:null;
+  // Sample the actual preview position before removing the animation layer.
+  const anchorTop=prepared?Math.max(0,prepared.el.getBoundingClientRect().top):Math.max(0,document.getElementById('tab-viewport').getBoundingClientRect().top);
+  if(dest){
+   // Also retain the anchor if reduced motion / unsupported animation
+   // means no preview was created.
+   if(prepared)prepared.anchorTop=anchorTop;
+  }
   clearMainTabMotion();
-  if(dest){if(CFG.ui)sfx('tick');selectMainTab(dest,true,prepared)}
+  if(dest){if(CFG.ui)sfx('tick');selectMainTab(dest,true,prepared||{anchorTop})}
  };
  if(!swipeMotionOK()){finish();return}
  // If the finger was released before the next paint, retain the last visible
@@ -2601,6 +2644,9 @@ document.addEventListener('touchcancel',()=>{
  else if(!mainTabAnimation)clearMainTabMotion();
 },{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mainTabCommit)mainTabCommit();else cancelMainTabSwipe()}});
+window.addEventListener('scroll',()=>{
+ if(tabScrollReserveOwner&&mainTabScrollY()<=1&&!mainTabGesture&&!mainTabAnimation)clearTabScrollReserve();
+},{passive:true});
 document.addEventListener('click',e=>{
  if((mainTabAnimation||mainTabClickGuard>Date.now())&&e.detail>0){e.preventDefault();e.stopImmediatePropagation()}
 },true);
